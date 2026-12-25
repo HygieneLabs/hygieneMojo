@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -70,6 +71,65 @@ class SensitiveFileValidatorTest {
 
         write(root, ".gitignore", "*.pem\n");
         assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    private static final String CERTIFICATE = """
+            -----BEGIN CERTIFICATE-----
+            MIIBszCCAVmgAwIBAgIUQ2VydGlmaWNhdGUwCgYIKoZIzj0EAwIwEjEQMA4GA1UE
+            -----END CERTIFICATE-----
+            """;
+
+    @Test
+    void pemFileWithOnlyCertificatesIsNotReported() throws Exception {
+        write(root, "certs/ca.pem", CERTIFICATE);
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void cerFileWithOnlyCertificatesIsNotReported() throws Exception {
+        write(root, "certs/root.cer", CERTIFICATE);
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void pemFileWithACertificateAndAPrivateKeyIsReported() throws Exception {
+        write(root, "certs/server.pem", CERTIFICATE + """
+                -----BEGIN PRIVATE KEY-----
+                MIIBszCCAVmgAwIBAgIUQ2VydGlmaWNhdGUwCgYIKoZIzj0EAwIwEjEQMA4GA1UE
+                -----END PRIVATE KEY-----
+                """);
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/server.pem"));
+    }
+
+    @Test
+    void certificateFileWithSomethingElseInItIsReported() throws Exception {
+        write(root, "certs/ca.pem", CERTIFICATE + "password=secret\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/ca.pem"));
+    }
+
+    @Test
+    void certificateFileThatCannotBeReadAsTextIsReported() throws Exception {
+        Files.createDirectories(root.resolve("certs"));
+        Files.write(root.resolve("certs/root.der"), new byte[] {(byte) 0x30, (byte) 0x82, 0x00, (byte) 0xFF});
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/root.der"));
+    }
+
+    @Test
+    void extensionTheUserAddedIsReportedByName() throws Exception {
+        write(root, "certs/root.cer", CERTIFICATE);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalSensitiveExtensions(List.of(".cer"));
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/root.cer"));
     }
 
     @Test
@@ -136,8 +196,10 @@ class SensitiveFileValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"PROD.PEM", ".ENV", "ssh/id_rsa", "id_ed25519", ".netrc", ".pypirc", ".git-credentials",
-            "infra/terraform.tfstate", "kubeconfig", ".htpasswd"})
+    @ValueSource(strings = {"PROD.PEM", ".ENV", ".env.local", ".env.production", ".env.prod", ".env.test",
+            "ssh/id_rsa", "id_ed25519", ".netrc", ".pypirc", ".git-credentials", "AuthKey.p8", "my.ppk", "vault.kdbx",
+            "infra/terraform.tfstate", "infra/prod.tfstate", "infra/prod.tfstate.backup",
+            "kubeconfig", ".htpasswd"})
     void namesAreRecognizedInAnyCase(String path) throws Exception {
         write(root, path, "x");
 
@@ -150,6 +212,14 @@ class SensitiveFileValidatorTest {
         write(root, "id_rsa.pub", "x");
         write(root, ".npmrc", "registry=https://repo.example.com");
         write(root, ".env.example", "A=");
+        write(root, ".env.sample", "A=");
+        write(root, ".env.template", "A=");
+        write(root, ".env.dist", "A=");
+        write(root, ".env.defaults", "A=1");
+        write(root, ".env.schema", "A=");
+        write(root, ".env.vault", "A=");
+        write(root, ".envrc", "export A=1");
+        write(root, "notes.tfstate.txt", "x");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
