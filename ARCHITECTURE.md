@@ -177,6 +177,7 @@ io.github.hygienelabs.hygiene
     ├── AgentFiles                  which files are read by AI agents
     ├── McpServer                   finds the package an MCP server command downloads
     ├── JsonComments                removes comments and trailing commas from JSON
+    ├── Texts                       shortens long texts for a message
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -379,7 +380,7 @@ Modules of the same build are released together, so they are not reported. They 
 
 ## Commit Validation
 
-`ConventionalCommitValidator` is disabled unless `validateCommits=true`. It runs `git log --no-merges --format=%s -n <count>` with `LC_ALL=C`, so git's messages are in English and can be parsed reliably. It returns a single INFO finding when the directory is not a git work tree or git is unavailable, and nothing for a repository with no commits yet. Git-generated `Merge ...` and `Revert "..."` subjects are ignored. The parsing is in a package-private method so it can be tested without a repository.
+`ConventionalCommitValidator` is disabled unless `validateCommits=true`. It runs `git log --no-merges --format=%s -n <count>` and reads only its standard output; git's warnings and errors go to stderr, which is discarded, so they are never taken for commit subjects. It returns a single INFO finding when the directory is not a git work tree or git is unavailable, and nothing for a repository with no commits yet. Git-generated `Merge ...` and `Revert "..."` subjects are ignored. The parsing is in a package-private method so it can be tested without a repository.
 
 ## License Compliance
 

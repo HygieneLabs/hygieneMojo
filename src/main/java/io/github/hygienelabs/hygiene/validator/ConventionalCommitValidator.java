@@ -62,7 +62,7 @@ public final class ConventionalCommitValidator implements HygieneValidator {
             Matcher m = CONVENTIONAL.matcher(subject);
             if (!m.matches()) {
                 findings.add(Finding.of(Severity.WARNING, getClass().getSimpleName(),
-                        "Non-conventional commit: \"" + truncate(subject)
+                        "Non-conventional commit: \"" + Texts.truncate(subject, MAX_SUBJECT)
                                 + "\" — expected format: type(scope): description",
                         RULE_ID));
                 continue;
@@ -71,7 +71,7 @@ public final class ConventionalCommitValidator implements HygieneValidator {
             String type = m.group(1).toLowerCase(Locale.ROOT);
             if (!allowedTypes.contains(type)) {
                 findings.add(Finding.of(Severity.WARNING, getClass().getSimpleName(),
-                        "Unknown commit type '" + m.group(1) + "' in \"" + truncate(subject)
+                        "Unknown commit type '" + m.group(1) + "' in \"" + Texts.truncate(subject, MAX_SUBJECT)
                                 + "\" — allowed types: " + allowedTypes,
                         RULE_ID));
             }
@@ -138,9 +138,5 @@ public final class ConventionalCommitValidator implements HygieneValidator {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private static String truncate(String s) {
-        return s.length() <= MAX_SUBJECT ? s : s.substring(0, MAX_SUBJECT - 3) + "...";
     }
 }
