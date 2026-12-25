@@ -6,6 +6,7 @@ import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -96,19 +97,20 @@ public final class ConventionalCommitValidator implements HygieneValidator {
     static List<String> recentSubjects(File dir, int count, String baselineBranch) {
         try {
             List<String> args = new ArrayList<>(
-                    List.of("log", "--no-merges", "--format=%s", "-n", String.valueOf(count)));
+                    List.of("-c", "log.showSignature=false",
+                            "log", "--no-merges", "--format=%s", "-n", String.valueOf(count)));
             String base = baselineBranch == null ? null : mergeBaseQuietly(dir, baselineBranch);
             if (base != null) {
                 args.add(base + "..HEAD");
             }
-            ProcessBuilder git = Commands.git(dir, args).redirectErrorStream(true);
-            // git translates its messages, keep them in english so the check below works
-            git.environment().put("LC_ALL", "C");
+            // only the output of log is read: its warnings and errors go to stderr and are not commit messages
+            ProcessBuilder git = Commands.git(dir, args)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
             Commands.Result result = Commands.run(git, Commands.TIMEOUT).orElse(null);
             if (result == null) return null;
             if (result.exitCode() != 0) {
                 // a fresh repo with no commits yet is still a repo
-                return result.output().contains("does not have any commits") ? List.of() : null;
+                return isWorkTreeWithoutCommits(dir) ? List.of() : null;
             }
             return result.output().lines().filter(s -> !s.isBlank()).toList();
         } catch (InterruptedException e) {
@@ -117,6 +119,13 @@ public final class ConventionalCommitValidator implements HygieneValidator {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // a work tree whose HEAD does not resolve yet; a folder outside any repository is not one
+    private static boolean isWorkTreeWithoutCommits(File dir) throws IOException, InterruptedException {
+        String inside = Commands.gitOutput(dir, "rev-parse", "--is-inside-work-tree");
+        return inside != null && "true".equals(inside.strip())
+                && Commands.gitOutput(dir, "rev-parse", "--verify", "-q", "HEAD") == null;
     }
 
     private static String mergeBaseQuietly(File dir, String branch) {

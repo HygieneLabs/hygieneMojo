@@ -9,6 +9,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -153,6 +155,36 @@ class ConventionalCommitValidatorTest {
         assertThat(validator.validate(context(root, enabled()))).isEmpty();
     }
 
+    @Test
+    void damagedCommitGraphWarningIsNotReadAsCommit() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        commit("feat: first");
+        // git still reads the log, but it warns on stderr about this file
+        Files.write(root.resolve(".git/objects/info/commit-graph"), new byte[100]);
+
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void gpgOutputFromSignatureSettingIsNotReadAsSubjects() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        assumeTrue(git("config", "log.showSignature", "true"));
+        commit("feat: first");
+        String parent = gitOut(null, "rev-parse", "HEAD");
+        String tree = gitOut(null, "rev-parse", "HEAD^{tree}");
+        // a commit with a broken signature, so that git runs gpg when it shows the log
+        String body = "tree " + tree + "\nparent " + parent
+                + "\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000"
+                + "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n fake\n -----END PGP SIGNATURE-----"
+                + "\n\nfix: second\n";
+        String sha = gitOut(body, "hash-object", "-t", "commit", "-w", "--stdin");
+        gitOut(null, "update-ref", "HEAD", sha);
+
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
     private void commit(String message) throws Exception {
         assertThat(git("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
                 "commit", "-q", "--allow-empty", "-m", message)).isTrue();
@@ -165,5 +197,18 @@ class ConventionalCommitValidatorTest {
         Process p = new ProcessBuilder(cmd).directory(root.toFile()).redirectErrorStream(true).start();
         p.getInputStream().readAllBytes();
         return p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0;
+    }
+
+    private String gitOut(String stdin, String... args) throws IOException, InterruptedException {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("git");
+        cmd.addAll(List.of(args));
+        Process p = new ProcessBuilder(cmd).directory(root.toFile()).start();
+        try (var in = p.getOutputStream()) {
+            if (stdin != null) in.write(stdin.getBytes(StandardCharsets.UTF_8));
+        }
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        assertThat(p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0).isTrue();
+        return out;
     }
 }
