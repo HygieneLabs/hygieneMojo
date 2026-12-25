@@ -8,9 +8,16 @@ import org.apache.maven.model.Dependency;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public final class SnapshotDependencyValidator implements HygieneValidator {
     private static final String SNAPSHOT_SUFFIX = "-SNAPSHOT";
+
+    /**
+     * The suffix of one build of a snapshot: the date, the time and the build number, as in
+     * {@code 1.0-20240131.101010-3}.
+     */
+    private static final Pattern TIMESTAMPED_SNAPSHOT = Pattern.compile("-\\d{8}\\.\\d{6}-\\d+$");
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -40,7 +47,13 @@ public final class SnapshotDependencyValidator implements HygieneValidator {
                 "HM-DEP-001", location);
     }
 
+    /**
+     * A timestamped snapshot, {@code 1.0-20240131.101010-3}, is one particular build of {@code 1.0-SNAPSHOT} and a
+     * snapshot too. The date, the time and the build number have to be there, because a version like
+     * {@code 2.0.20240131} carries a date without being a snapshot.
+     */
     private static boolean isSnapshot(String version) {
-        return version != null && version.endsWith(SNAPSHOT_SUFFIX);
+        return version != null
+                && (version.endsWith(SNAPSHOT_SUFFIX) || TIMESTAMPED_SNAPSHOT.matcher(version).find());
     }
 }
