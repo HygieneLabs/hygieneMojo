@@ -23,18 +23,21 @@ import java.util.Set;
 public final class SensitiveFileValidator implements HygieneValidator {
 
     private static final Set<String> DEFAULT_SENSITIVE_FILENAMES = Set.of(
-            ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
+            ".env",
             "application-local.properties", "application-local.yml", "application-local.yaml",
             "secrets.yml", "secrets.yaml", "secrets.json",
             "credentials.json", "serviceaccount.json", "service-account.json",
             "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
-            ".netrc", "_netrc", ".pypirc", ".git-credentials", ".pgpass", ".htpasswd", "kubeconfig",
-            // terraform keeps every resource attribute in there, passwords included
-            "terraform.tfstate", "terraform.tfstate.backup"
+            ".netrc", "_netrc", ".pypirc", ".git-credentials", ".pgpass", ".htpasswd", "kubeconfig"
     );
 
     private static final Set<String> DEFAULT_SENSITIVE_EXTENSIONS = Set.of(
-            ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".cer", ".der"
+            ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".cer", ".der",
+            // Apple and PuTTY private keys, and the KeePass password database
+            ".p8", ".ppk", ".kdbx",
+            // terraform keeps every resource attribute in there, passwords included,
+            // and the file is not always called terraform.tfstate
+            ".tfstate", ".tfstate.backup"
     );
 
     /**
@@ -42,6 +45,10 @@ public final class SensitiveFileValidator implements HygieneValidator {
      * reported only when it holds something else as well, or when it cannot be read as text.
      */
     private static final Set<String> CERTIFICATE_EXTENSIONS = Set.of(".pem", ".cer", ".der");
+
+    // these are committed on purpose: templates, shared defaults, and .env.vault is encrypted
+    private static final Set<String> COMMITTED_ENV_EXTENSIONS = Set.of(
+            ".example", ".sample", ".template", ".dist", ".defaults", ".schema", ".vault");
 
     @Override
     public ValidationScope scope() {
@@ -110,7 +117,12 @@ public final class SensitiveFileValidator implements HygieneValidator {
     private static boolean isSensitive(String fileName,
                                        Set<String> filenames, Set<String> extensions) {
         String name = fileName.toLowerCase(Locale.ROOT);
-        return filenames.contains(name) || ValidatorFileUtils.hasExtension(name, extensions);
+        return filenames.contains(name) || ValidatorFileUtils.hasExtension(name, extensions)
+                || isEnvFile(name);
+    }
+
+    private static boolean isEnvFile(String name) {
+        return name.startsWith(".env.") && !ValidatorFileUtils.hasExtension(name, COMMITTED_ENV_EXTENSIONS);
     }
 
     /**
