@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -70,6 +71,65 @@ class SensitiveFileValidatorTest {
 
         write(root, ".gitignore", "*.pem\n");
         assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    private static final String CERTIFICATE = """
+            -----BEGIN CERTIFICATE-----
+            MIIBszCCAVmgAwIBAgIUQ2VydGlmaWNhdGUwCgYIKoZIzj0EAwIwEjEQMA4GA1UE
+            -----END CERTIFICATE-----
+            """;
+
+    @Test
+    void pemFileWithOnlyCertificatesIsNotReported() throws Exception {
+        write(root, "certs/ca.pem", CERTIFICATE);
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void cerFileWithOnlyCertificatesIsNotReported() throws Exception {
+        write(root, "certs/root.cer", CERTIFICATE);
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void pemFileWithACertificateAndAPrivateKeyIsReported() throws Exception {
+        write(root, "certs/server.pem", CERTIFICATE + """
+                -----BEGIN PRIVATE KEY-----
+                MIIBszCCAVmgAwIBAgIUQ2VydGlmaWNhdGUwCgYIKoZIzj0EAwIwEjEQMA4GA1UE
+                -----END PRIVATE KEY-----
+                """);
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/server.pem"));
+    }
+
+    @Test
+    void certificateFileWithSomethingElseInItIsReported() throws Exception {
+        write(root, "certs/ca.pem", CERTIFICATE + "password=secret\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/ca.pem"));
+    }
+
+    @Test
+    void certificateFileThatCannotBeReadAsTextIsReported() throws Exception {
+        Files.createDirectories(root.resolve("certs"));
+        Files.write(root.resolve("certs/root.der"), new byte[] {(byte) 0x30, (byte) 0x82, 0x00, (byte) 0xFF});
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/root.der"));
+    }
+
+    @Test
+    void extensionTheUserAddedIsReportedByName() throws Exception {
+        write(root, "certs/root.cer", CERTIFICATE);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalSensitiveExtensions(List.of(".cer"));
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/root.cer"));
     }
 
     @Test
