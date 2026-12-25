@@ -55,6 +55,7 @@ public final class LicenseComplianceValidator implements HygieneValidator {
         List<String> licenses = declared.get().stream()
                 .map(l -> LicenseNames.normalize(l.getName(), l.getUrl()))
                 .filter(Objects::nonNull)
+                .flatMap(name -> choices(name).stream())
                 .distinct()
                 .toList();
         if (licenses.isEmpty()) {
@@ -87,6 +88,28 @@ public final class LicenseComplianceValidator implements HygieneValidator {
     private Finding finding(ValidationContext context, Dependency dep, Severity severity,
                             String ruleId, String message) {
         return Finding.of(severity, getClass().getSimpleName(), message, ruleId, PomLocations.of(context, dep, ""));
+    }
+
+    /**
+     * "Apache-2.0 OR MIT" means the user may pick one of the two, so each part is treated like a separate
+     * {@code <license>} entry in the pom. "AND" and "WITH" mean something else and brackets group the parts, so
+     * those names are left alone, and so is "GPL-3.0-or-later", which only contains the word.
+     *
+     * @see <a href="https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/">SPDX license expressions</a>
+     */
+    private static List<String> choices(String name) {
+        if (!name.contains(" OR ") || name.contains(" AND ") || name.contains(" WITH ")
+                || name.indexOf('(') >= 0 || name.indexOf(')') >= 0) {
+            return List.of(name);
+        }
+        List<String> parts = new ArrayList<>();
+        for (String part : name.split(" OR ")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                parts.add(trimmed);
+            }
+        }
+        return parts.isEmpty() ? List.of(name) : parts;
     }
 
     private static Set<String> normalizeAll(List<String> names) {
