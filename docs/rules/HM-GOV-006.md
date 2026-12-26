@@ -8,7 +8,7 @@ The README shows an older version of the project than the newest release tag in 
 
 Most READMEs show how to add the library to a pom. After a release, this part is easily forgotten, and new users start with an old version, sometimes one with a known vulnerability.
 
-The rule looks for the project's own `groupId` and `artifactId` (also those of its modules) in the README, in a `<dependency>` or `<plugin>` block and in the short form `group:artifact:version`, and compares the version next to them with the newest release tag. Tags with and without a `v` in front count, pre-releases such as `1.0.0-rc1` don't, and only tags that belong to the current branch count. A README with a newer version than the newest tag is fine, because it is often changed right before a release. Versions of other libraries are never reported.
+The rule looks for the project's own `groupId` and `artifactId` (also those of its modules that have the same version as the root project; a module with its own version is not compared with the release tags) in the README, in a `<dependency>` or `<plugin>` block and in the short form `group:artifact:version`, and compares the version next to them with the newest release tag. Tags with and without a `v` in front count, but a tag needs at least `major.minor` (`v1` and dates such as `20240101` don't count), pre-releases such as `1.0.0-rc1` don't, and only tags that belong to the current branch count. A README with a newer version than the newest tag is fine, because it is often changed right before a release. Versions of other libraries are never reported.
 
 It only sees tags that are in the clone. In CI, `actions/checkout` needs `fetch-depth: 0` for that. Without tags, the rule stays silent.
 

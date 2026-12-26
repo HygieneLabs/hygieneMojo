@@ -8,6 +8,7 @@ import org.apache.maven.project.MavenProject;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
@@ -223,7 +224,7 @@ class ReadmeVersionValidatorTest {
         MavenProject module = new MavenProject();
         module.setGroupId("com.example");
         module.setArtifactId("demo-core");
-        module.setVersion("0.8.0");
+        module.setVersion("1.0.0"); // same as the root project in TestProjects
         ValidationContext context = ValidationContext.builder()
                 .project(TestProjects.project(root))
                 .configuration(new HygieneConfiguration())
@@ -232,6 +233,26 @@ class ReadmeVersionValidatorTest {
 
         assertThat(validator.validate(context)).singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("shows version 0.7.3"));
+    }
+
+    @Test
+    void moduleWithItsOwnVersionIsIgnored() throws Exception {
+        TestGit.init(root);
+        write(root, "pom.xml", "<project/>");
+        TestGit.commitAll(root);
+        TestGit.git(root, "tag", "v0.8.0");
+        write(root, "README.md", "Use com.example:demo-core:0.7.3.\n");
+        MavenProject module = new MavenProject();
+        module.setGroupId("com.example");
+        module.setArtifactId("demo-core");
+        module.setVersion("0.7.3");
+        ValidationContext context = ValidationContext.builder()
+                .project(TestProjects.project(root))
+                .configuration(new HygieneConfiguration())
+                .reactorProjects(List.of(module))
+                .build();
+
+        assertThat(validator.validate(context)).isEmpty();
     }
 
     @Test
@@ -258,12 +279,43 @@ class ReadmeVersionValidatorTest {
                     <version>${demo.version}</version>
                 </dependency>
                 """)).singleElement()
-                .satisfies(f -> assertThat(f.message()).contains("shows version 0.7.3"));
+                .satisfies(f -> {
+                    assertThat(f.message()).contains("README.md:2 shows version 0.7.3");
+                    assertThat(f.location().startLine()).isEqualTo(2);
+                });
     }
 
     @Test
     void vPrefixedShownVersionCounts() throws Exception {
         assertThat(check("Use com.example:demo:v0.7.3.\n")).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("shows version 0.7.3"));
+    }
+
+    @Test
+    void dateTagIsNotARelease() throws Exception {
+        assertThat(check("Use com.example:demo:0.7.3.\n", "20240101")).isEmpty();
+        assertThat(check("Use com.example:demo:0.7.3.\n", "v0.8.0", "20240101"))
+                .singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("newest release is 0.8.0"));
+    }
+
+    @Test
+    void wildcardVersionsAreIgnored() throws Exception {
+        assertThat(check("Use com.example:demo:1.x or com.example:demo:1.+.\n")).isEmpty();
+        assertThat(check("""
+                <dependency>
+                    <groupId>com.example</groupId>
+                    <artifactId>demo</artifactId>
+                    <version>1.x</version>
+                </dependency>
+                """)).isEmpty();
+    }
+
+    @Test
+    @Timeout(10)
+    void manyUnclosedTagsStayFast() throws Exception {
+        assertThat(check("<a ".repeat(50_000) + "\nUse com.example:demo:0.7.3.\n"))
+                .singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("shows version 0.7.3"));
     }
 

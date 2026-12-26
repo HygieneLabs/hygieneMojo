@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,16 +33,18 @@ public final class ReadmeVersionValidator implements HygieneValidator {
     private static final List<String> DEFAULT_README_CANDIDATES =
             List.of("README.md", "README", "readme.md", "README.rst", "README.adoc", "README.txt");
 
-    // a release tag, with or without the v; 1.0.0-rc1 is not a release
-    private static final Pattern RELEASE_TAG = Pattern.compile("^v?(\\d+(?:\\.\\d+)*)$");
+    // a release tag, with or without the v; 1.0.0-rc1 is not a release, and 20240101 is a date
+    private static final Pattern RELEASE_TAG = Pattern.compile("^v?(\\d+(?:\\.\\d+)+)$");
 
-    private static final Pattern TAG = Pattern.compile("<(/?)([A-Za-z][\\w.-]*)(?:\\s[^>]*)?>");
+    private static final Pattern TAG = Pattern.compile("<(/?)([A-Za-z][\\w.-]*)(?:\\s[^<>]*)?>");
     private static final Pattern PROPERTY =
             Pattern.compile("<([\\w.-]+)>\\s*(v?\\d[0-9A-Za-z.+-]*)\\s*</\\1>");
 
     private record ShownVersion(String version, int line) {}
 
     private record Coordinates(String groupId, String artifactId) {}
+
+    private record Property(String value, int line) {}
 
     private static final class Block {
         private String groupId;
@@ -110,12 +113,18 @@ public final class ReadmeVersionValidator implements HygieneValidator {
         return null;
     }
 
-    // the root project and every reactor module: a README usually shows the
-    // library module, not the aggregator that Maven was started in
+    // the root project and the reactor modules that share its version: a README
+    // usually shows the library module, not the aggregator Maven was started in,
+    // but a module with its own version has nothing to do with the release tags
     private static Set<Coordinates> ownCoordinates(ValidationContext context) {
         Set<Coordinates> own = new LinkedHashSet<>();
-        addCoordinates(own, context.getProject());
-        for (MavenProject module : context.getReactorProjects()) addCoordinates(own, module);
+        MavenProject root = context.getProject();
+        addCoordinates(own, root);
+        for (MavenProject module : context.getReactorProjects()) {
+            if (Objects.equals(module.getVersion(), root.getVersion())) {
+                addCoordinates(own, module);
+            }
+        }
         return own;
     }
 
@@ -129,7 +138,7 @@ public final class ReadmeVersionValidator implements HygieneValidator {
     // and in the short form group:artifact:version
     static List<ShownVersion> shownVersions(String text, Set<Coordinates> own) {
         List<ShownVersion> shown = new ArrayList<>();
-        Map<String, String> properties = properties(text);
+        Map<String, Property> properties = properties(text);
         shortFormVersions(text, own, shown);
         blockVersions(text, own, properties, shown);
         return shown;
@@ -152,7 +161,7 @@ public final class ReadmeVersionValidator implements HygieneValidator {
     // a stack, so a <plugin> with its own <dependencies> and a <dependency> with
     // <exclusions> keep their own coordinates; only direct children count
     private static void blockVersions(String text, Set<Coordinates> own,
-                                      Map<String, String> properties, List<ShownVersion> shown) {
+                                      Map<String, Property> properties, List<ShownVersion> shown) {
         Deque<String> tags = new ArrayDeque<>();
         Deque<Block> blocks = new ArrayDeque<>();
         Matcher matcher = TAG.matcher(text);
@@ -185,8 +194,7 @@ public final class ReadmeVersionValidator implements HygieneValidator {
                     switch (element) {
                         case "groupId" -> block.groupId = resolve(value, properties);
                         case "artifactId" -> block.artifactId = resolve(value, properties);
-                        case "version" -> block.version =
-                                new ShownVersion(resolve(value, properties), elementLine);
+                        case "version" -> block.version = resolveVersion(value, properties, elementLine);
                         default -> { }
                     }
                     element = null;
@@ -216,28 +224,49 @@ public final class ReadmeVersionValidator implements HygieneValidator {
     }
 
     // versions a README defines itself, as in <demo.version>0.7.3</demo.version>
-    private static Map<String, String> properties(String text) {
-        Map<String, String> properties = new HashMap<>();
+    private static Map<String, Property> properties(String text) {
+        Map<String, Property> properties = new HashMap<>();
         Matcher matcher = PROPERTY.matcher(text);
+        int line = 1;
+        int scanned = 0;
         while (matcher.find()) {
+            line += countNewlines(text, scanned, matcher.start());
+            scanned = matcher.start();
             String name = matcher.group(1);
             if (!name.equals("groupId") && !name.equals("artifactId") && !name.equals("version")) {
-                properties.putIfAbsent(name, matcher.group(2));
+                properties.putIfAbsent(name, new Property(matcher.group(2), line));
             }
         }
         return properties;
     }
 
-    private static String resolve(String value, Map<String, String> properties) {
+    private static String resolve(String value, Map<String, Property> properties) {
+        Property property = property(value, properties);
+        return property != null ? property.value() : value;
+    }
+
+    // the finding points at the property definition, because that is the line to change
+    private static ShownVersion resolveVersion(String value, Map<String, Property> properties, int line) {
+        Property property = property(value, properties);
+        return property != null
+                ? new ShownVersion(property.value(), property.line())
+                : new ShownVersion(value, line);
+    }
+
+    private static Property property(String value, Map<String, Property> properties) {
         if (value.startsWith("${") && value.endsWith("}")) {
-            return properties.getOrDefault(value.substring(2, value.length() - 1), value);
+            return properties.get(value.substring(2, value.length() - 1));
         }
-        return value;
+        return null;
     }
 
     // only a literal release version counts: a placeholder, a range, LATEST or a
     // word says nothing about the release shown
     private static void addIfLiteral(List<ShownVersion> shown, String version, int line) {
+        // 1.x and 1.+ stand for any version; check before the trailing + is cut off below
+        for (String segment : version.strip().split("\\.")) {
+            if (segment.equalsIgnoreCase("x") || segment.equals("*") || segment.equals("+")) return;
+        }
         // the short form can end a sentence: use com.example:demo:1.0.0.
         String value = version.strip().replaceAll("[.+-]+$", "");
         if (value.toLowerCase(Locale.ROOT).startsWith("v")) value = value.substring(1);
