@@ -225,7 +225,10 @@ final class SecretPatterns {
     private static String matchCode(String fileName, boolean templates, String line, boolean inTextBlock) {
         if (inTextBlock) return matchInsideLiteral(templates, line);
 
-        for (Literal literal : literals(line)) {
+        List<Literal> literals = literals(line);
+        String pair = matchKeyAndValue(templates, literals);
+        if (pair != null) return pair;
+        for (Literal literal : literals) {
             boolean assigned = literal.before().endsWith("=") || literal.before().endsWith(":");
             // the only argument of the call, setPassword("x", y) or getProperty("password", "") is something else
             boolean argument = literal.before().endsWith("(") && literal.next() == ')';
@@ -246,6 +249,31 @@ final class SecretPatterns {
             }
             String match = matchInsideLiteral(templates, literal.content());
             if (match != null) return match;
+        }
+        return null;
+    }
+
+    // a key and its value as two arguments: Map.of("password", "x"), props.put("password", "x").
+    // getProperty("password", "") and log.info("password", "is missing") are something else, and so are
+    // lists of words such as Set.of("password", "token", "authorization")
+    private static String matchKeyAndValue(boolean templates, List<Literal> literals) {
+        for (int i = 0; i + 1 < literals.size(); i++) {
+            Literal key = literals.get(i);
+            Literal value = literals.get(i + 1);
+            boolean argument = key.before().endsWith("(") || key.before().endsWith(",");
+            if (!argument || key.next() != ',' || !value.before().endsWith(",") || key.content().isBlank()
+                    || key.content().chars().anyMatch(Character::isWhitespace)
+                    || (value.next() != ')' && value.next() != ',')) {
+                continue;
+            }
+            String pair = "\"" + key.content() + "\": \"" + value.content() + "\"";
+            for (Credential c : CREDENTIALS) {
+                Matcher matcher = c.quotedKey().matcher(pair);
+                if (matcher.find() && !WORDS.matcher(matcher.group(3)).matches()
+                        && isQuotedSecret(templates, c, matcher.group(3))) {
+                    return c.label();
+                }
+            }
         }
         return null;
     }
