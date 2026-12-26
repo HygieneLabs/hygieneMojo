@@ -93,17 +93,18 @@ final class SecretPatterns {
             ".sh", ".bash", ".zsh", ".ps1", ".kt", ".kts", ".groovy", ".gradle");
     private static final Pattern COMPOSE_FILE = Pattern.compile("(docker-)?compose([.-][^/]*)?\\.ya?ml");
 
-    private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
+    // possessive, like the other repeated groups below: a long value must not use up the stack
+    private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)++");
     // "Password is required", or a text in a script that is not latin
     private static final Pattern PROSE = Pattern.compile("\\p{L}+[,.:;!?]?\\s.*|.*[\\p{L}&&[^\\x{0}-\\x{24F}]].*");
     // the label of an input field in any language: password: 'Repeat', "proxy-password": "Proxy-Passwort".
-    // a random value has capitals inside its words too. possessive, a long value must not use up the stack
+    // a random value has capitals inside its words too
     private static final Pattern LABEL = Pattern.compile(
             "(?=.*\\p{Ll})\\p{Lu}+\\p{Ll}*([/-]\\p{Lu}*\\p{Ll}*)*+[.:!?]*");
     // the tokens of a parser have names such as "string.escape", one that gives access has digits
-    private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*");
+    private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*+");
     // a version in package.json or a lockfile: "parse-passwd": "^1.0.0"
-    private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)+([-+][\\w.]*)?");
+    private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)++([-+][\\w.]*)?");
     private static final Pattern EXPRESSION_TAIL = Pattern.compile("[^\\w.-].*$");
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
