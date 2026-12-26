@@ -103,12 +103,13 @@ final class SecretPatterns {
     // so http://localhost:8080/@scope/name has no password
     private static final Pattern URL_PASSWORD = Pattern.compile("://[^\\s/?#:@\"']*+:([^\\s/?#@\"']++)@(?!sha\\d+:)");
 
-    // a password on the command line: mysql --password x. --password "$DB_PASSWORD" and --password-stdin are fine
+    // a password on the command line: mysql --password x. --password "$DB_PASSWORD", %DB_PASSWORD% in a
+    // batch file and --password-stdin are fine
     private static final Pattern OPTION_PASSWORD = Pattern.compile(
-            "(?i)(?:^|\\s)--?(?:password|passwd)\\s+(['\"]?)((?![-<`$])[^\\s'\"]{6,})\\1(?=\\s|$)");
+            "(?i)(?:^|\\s)--?(?:password|passwd)\\s+(['\"]?)((?![-<`$%!])[^\\s'\"]{6,})\\1(?=\\s|$)");
     // curl -u user:x. only after curl, docker run -u app:group names a group
     private static final Pattern CURL_USER = Pattern.compile(
-            "\\bcurl\\b.*?\\s(?:-u|--user)\\s+(['\"]?)[^\\s:'\"$]+:((?![<`$])[^\\s'\"]{6,})\\1(?=\\s|$)");
+            "\\bcurl\\b.*?\\s(?:-u|--user)\\s+(['\"]?)[^\\s:'\"$%!]+:((?![<`$%!])[^\\s'\"]{6,})\\1(?=\\s|$)");
     private static final String COMMAND_LINE = "password on the command line";
 
     private record Token(String label, List<String> hints, Pattern pattern) {
