@@ -131,6 +131,76 @@ class LicenseComplianceValidatorTest {
     }
 
     @Test
+    void orExpressionIsFineWhenOneChoiceIsAllowed() throws IOException {
+        pom("a", licenses("Apache-2.0 OR MIT"));
+        cfg.setAllowedLicenses(List.of("Apache-2.0"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
+    void orExpressionIsFineWhenOneChoiceIsNotDenied() throws IOException {
+        pom("a", licenses("GPL-3.0-only OR MIT"));
+        cfg.setDeniedLicenses(List.of("GPL-3.0-only"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
+    void orExpressionIsDeniedWhenEveryChoiceIsDenied() throws IOException {
+        pom("a", licenses("GPL-3.0-only OR AGPL-3.0-only"));
+        cfg.setDeniedLicenses(List.of("GPL-3.0-only", "AGPL-3.0-only"));
+
+        assertThat(run(lib("a"))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-LIC-002");
+            assertThat(f.message()).contains("GPL-3.0-only", "AGPL-3.0-only");
+        });
+    }
+
+    @Test
+    void choicesWithFullNamesAreNormalizedBeforeMatching() throws IOException {
+        pom("a", licenses("Apache License 2.0 OR MIT License"));
+        cfg.setAllowedLicenses(List.of("Apache License 2.0", "MIT License"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
+    void choicesOfDeniedLicensesAreRecognized() throws IOException {
+        pom("a", licenses("GPL-3.0 OR AGPL-3.0"));
+        cfg.setDeniedLicenses(List.of("GPL-3.0", "AGPL-3.0"));
+
+        assertThat(run(lib("a"))).singleElement().satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-LIC-002"));
+    }
+
+    @Test
+    void wholeExpressionInTheAllowedListKeepsWorking() throws IOException {
+        pom("a", licenses("Apache-2.0 OR MIT"));
+        cfg.setAllowedLicenses(List.of("Apache-2.0 OR MIT"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
+    void andExpressionIsNotSplitIntoChoices() throws IOException {
+        pom("a", licenses("Apache-2.0 AND MIT"));
+        cfg.setAllowedLicenses(List.of("Apache-2.0"));
+
+        assertThat(run(lib("a"))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-LIC-003");
+            assertThat(f.message()).contains("Apache-2.0 AND MIT");
+        });
+    }
+
+    @Test
+    void laterVersionNameIsNotSplitAtTheWordOr() throws IOException {
+        pom("a", licenses("GPL-3.0-or-later"));
+        cfg.setAllowedLicenses(List.of("GPL-3.0-or-later"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
     void deniedChoiceIsNotRescuedByTheAllowedList() throws IOException {
         pom("a", licenses("MIT", "GPL-3.0"));
         cfg.setDeniedLicenses(List.of("MIT"));
