@@ -86,6 +86,9 @@ final class SecretPatterns {
             "(?=.*\\p{Ll})\\p{Lu}+\\p{Ll}*([/-]\\p{Lu}*\\p{Ll}*)*+[.:!?]*");
     // the tokens of a parser have names such as "string.escape", one that gives access has digits
     private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*");
+    // the key of a key and value pair is the name of a setting: password, db.password, client_secret
+    private static final Pattern SETTING_KEY = Pattern.compile("[A-Za-z][\\w.-]*");
+    private static final Pattern LETTERS_ONLY = Pattern.compile("[A-Za-z._-]+");
     // a version in package.json or a lockfile: "parse-passwd": "^1.0.0"
     private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)+([-+][\\w.]*)?");
     private static final Pattern EXPRESSION_TAIL = Pattern.compile("[^\\w.-].*$");
@@ -255,21 +258,21 @@ final class SecretPatterns {
 
     // a key and its value as two arguments: Map.of("password", "x"), props.put("password", "x").
     // getProperty("password", "") and log.info("password", "is missing") are something else, and so are
-    // lists of words such as Set.of("password", "token", "authorization")
+    // lists of words or file names such as Set.of("password", "token") or ".pgpass", ".htpasswd"
     private static String matchKeyAndValue(boolean templates, List<Literal> literals) {
         for (int i = 0; i + 1 < literals.size(); i++) {
             Literal key = literals.get(i);
             Literal value = literals.get(i + 1);
             boolean argument = key.before().endsWith("(") || key.before().endsWith(",");
-            if (!argument || key.next() != ',' || !value.before().endsWith(",") || key.content().isBlank()
-                    || key.content().chars().anyMatch(Character::isWhitespace)
+            if (!argument || key.next() != ',' || !value.before().endsWith(",")
+                    || !SETTING_KEY.matcher(key.content()).matches()
                     || (value.next() != ')' && value.next() != ',')) {
                 continue;
             }
             String pair = "\"" + key.content() + "\": \"" + value.content() + "\"";
             for (Credential c : CREDENTIALS) {
                 Matcher matcher = c.quotedKey().matcher(pair);
-                if (matcher.find() && !WORDS.matcher(matcher.group(3)).matches()
+                if (matcher.find() && !LETTERS_ONLY.matcher(matcher.group(3)).matches()
                         && isQuotedSecret(templates, c, matcher.group(3))) {
                     return c.label();
                 }
