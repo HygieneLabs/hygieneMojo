@@ -52,10 +52,12 @@ public final class LicenseComplianceValidator implements HygieneValidator {
                     + " Run the check after dependencies are resolved, for example in the verify phase.");
         }
 
+        // split first, then normalize each part: "Apache License 2.0 OR MIT License" has to match the same two
+        // entries as a pom that lists the two licenses separately
         List<String> licenses = declared.get().stream()
-                .map(l -> LicenseNames.normalize(l.getName(), l.getUrl()))
+                .flatMap(entry -> choices(entry.getName()).stream()
+                        .map(part -> LicenseNames.normalize(part, entry.getUrl())))
                 .filter(Objects::nonNull)
-                .flatMap(name -> choices(name).stream())
                 .distinct()
                 .toList();
         if (licenses.isEmpty()) {
@@ -92,8 +94,9 @@ public final class LicenseComplianceValidator implements HygieneValidator {
 
     /**
      * "Apache-2.0 OR MIT" means the user may pick one of the two, so each part is treated like a separate
-     * {@code <license>} entry in the pom. "AND" and "WITH" mean something else and brackets group the parts, so
-     * those names are left alone, and so is "GPL-3.0-or-later", which only contains the word.
+     * {@code <license>} entry in the pom. The split happens on the name as written, before normalization, so both
+     * full names and SPDX ids work. "AND" and "WITH" mean something else and brackets group the parts, so those
+     * names are left alone, and so is "GPL-3.0-or-later", which only contains the word.
      *
      * @see <a href="https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/">SPDX license expressions</a>
      */
@@ -112,8 +115,13 @@ public final class LicenseComplianceValidator implements HygieneValidator {
         return parts.isEmpty() ? List.of(name) : parts;
     }
 
+    /**
+     * The configured lists go through the same split, so a project that lists a whole expression such as
+     * "Apache-2.0 OR MIT" as one entry keeps matching the same choices.
+     */
     private static Set<String> normalizeAll(List<String> names) {
         return names.stream()
+                .flatMap(n -> choices(n).stream())
                 .map(n -> LicenseNames.normalize(n, null))
                 .filter(Objects::nonNull)
                 .map(LicenseComplianceValidator::lower)
