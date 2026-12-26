@@ -4,6 +4,8 @@
 
 There is no `.gitignore`, or it doesn't cover something that should not be committed: `target/` and `.env` (WARNING), or `*.class` (when `target/` isn't already ignored), `*.log`, `*.iml`, `.idea/`, private keys and local configuration (INFO). Each missing pattern is one finding.
 
+In a build with modules, the `target/` of each module has to be ignored too. A `/target/` in the root `.gitignore` only covers the root, so it is enough there together with a `.gitignore` in each module that ignores its own `target/`.
+
 ## Why it matters
 
 Build output makes every diff longer, and an `.env` or a key in the repository is a leaked credential.

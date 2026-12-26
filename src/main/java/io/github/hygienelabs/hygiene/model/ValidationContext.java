@@ -51,6 +51,11 @@ public final class ValidationContext {
         return localRepositoryDir;
     }
 
+    // every project of the build, the modules included
+    public List<MavenProject> getReactorProjects() {
+        return reactorProjects;
+    }
+
     public boolean isReactorModule(Dependency dep) {
         return isReactorModule(dep.getGroupId(), dep.getArtifactId(), dep.getVersion());
     }
