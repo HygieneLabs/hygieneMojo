@@ -442,6 +442,36 @@ class HardcodedSecretValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "static final String PASSWORD = \"password\";",
+            "static final String SOCKS_PASSWORD = \"java.net.socks.password\";",
+            "static final String CLIENT_SECRET = \"client-secret\";",
+            "static final String TLS_PWD = \".tls.certPrivateKeyPassword\";",
+            "static final String ENV_API_KEY = \"OPENAI_API_KEY\";",
+            "static final String AUTH_DISABLED_TOKEN = \"AUTH_DISABLED\";"
+    })
+    void namesOfSettingsAreNotSecrets(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String password = \"hunter2hunter2\";",
+            "private static final String DB_PASSWORD = \"Tr0ub4dor&3\";",
+            "@Login(user = \"sa\", password = \"hunter2hunter2\")",
+            "String url = \"jdbc:mysql://db/app?user=sa&password=hunter2hunter2\";",
+            "char quote = '\"'; String token = \"s3cr3t-t0ken-value\";"
+    })
+    void literalCredentialInCodeIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
             "Map<String, String> props = Map.of(\"password\", \"hunter2hunter2\");",
             "Map.of(\"user\", \"sa\", \"db.password\", \"hunter2hunter2\")",
             "props.put(\"client_secret\", \"hunter2hunter2\");",
@@ -472,36 +502,6 @@ class HardcodedSecretValidatorTest {
         write(root, "src/main/java/A.java", line + "\n");
 
         assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "static final String PASSWORD = \"password\";",
-            "static final String SOCKS_PASSWORD = \"java.net.socks.password\";",
-            "static final String CLIENT_SECRET = \"client-secret\";",
-            "static final String TLS_PWD = \".tls.certPrivateKeyPassword\";",
-            "static final String ENV_API_KEY = \"OPENAI_API_KEY\";",
-            "static final String AUTH_DISABLED_TOKEN = \"AUTH_DISABLED\";"
-    })
-    void namesOfSettingsAreNotSecrets(String line) throws Exception {
-        write(root, "src/main/java/A.java", line + "\n");
-
-        assertThat(validator.validate(context(root))).isEmpty();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "String password = \"hunter2hunter2\";",
-            "private static final String DB_PASSWORD = \"Tr0ub4dor&3\";",
-            "@Login(user = \"sa\", password = \"hunter2hunter2\")",
-            "String url = \"jdbc:mysql://db/app?user=sa&password=hunter2hunter2\";",
-            "char quote = '\"'; String token = \"s3cr3t-t0ken-value\";"
-    })
-    void literalCredentialInCodeIsError(String line) throws Exception {
-        write(root, "src/main/java/A.java", line + "\n");
-
-        assertThat(validator.validate(context(root))).singleElement()
-                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
     }
 
     @ParameterizedTest
