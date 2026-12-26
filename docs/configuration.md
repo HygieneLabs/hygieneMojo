@@ -45,6 +45,7 @@ mvn verify -Dhygiene.skip=true
 | `maxFileSizeMb` | `hygiene.maxFileSizeMb` | `10` | large-file threshold |
 | `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
 | `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
+| `checkExistingHelpers` | `hygiene.checkExistingHelpers` | `false` | report new methods that a library of the project already has |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |
 | `entropyDetection` | `hygiene.entropyDetection` | `true` | enable the entropy pass of secret detection |
 | `entropyThreshold` | `hygiene.entropyThreshold` | `4.5` | bits/char for base64 values (hex uses this minus 1.5) |
@@ -53,7 +54,7 @@ mvn verify -Dhygiene.skip=true
 | `allowedCommitTypes` | | Conventional Commits defaults | commit types to accept, replaces the defaults |
 | `profile` | `hygiene.profile` | `DEFAULT` | `DEFAULT`, `STRICT`, `RELAXED` or `SECURITY_ONLY`, see [Policy profiles](#policy-profiles) |
 | `baseline` | `hygiene.baseline` | `false` | report only findings in code changed since `baselineBranch` |
-| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with, also for `scanCommitHistory` and `checkMigrations` |
+| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with, also for `scanCommitHistory`, `checkMigrations` and `checkExistingHelpers` |
 | `waiverFile` | `hygiene.waiverFile` | `hygiene-waivers.json` | file with accepted findings, see [Waivers](existing-projects.md#waivers) |
 | `scanCommitHistory` | `hygiene.scanCommitHistory` | `false` | look for secrets in the commits since `baselineBranch` |
 | `checkMigrations` | `hygiene.checkMigrations` | `false` | check Flyway migrations |

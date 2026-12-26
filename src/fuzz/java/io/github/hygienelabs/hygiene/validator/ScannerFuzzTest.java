@@ -33,6 +33,13 @@ class ScannerFuzzTest {
     }
 
     @FuzzTest(maxDuration = "2m")
+    void findsHelpersInAnyCode(FuzzedDataProvider data) {
+        String code = data.consumeRemainingAsString();
+        assertTimeout(LIMIT, () -> new NewHelpers(code).helpers());
+        assertTimeout(LIMIT, () -> new NewHelpers("import java.util.*; static " + code + ") {").helpers());
+    }
+
+    @FuzzTest(maxDuration = "2m")
     void removesOnlyComments(FuzzedDataProvider data) {
         String text = data.consumeRemainingAsString();
         JsonComments.remove(text);
