@@ -72,6 +72,7 @@ nav:
           - rules/HM-SRC-002.md
           - rules/HM-SRC-003.md
           - rules/HM-SRC-004.md
+          - rules/HM-SRC-006.md
       - Repository and build:
           - rules/HM-GOV-001.md
           - rules/HM-GOV-002.md

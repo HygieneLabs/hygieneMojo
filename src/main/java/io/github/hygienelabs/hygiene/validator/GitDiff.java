@@ -1,5 +1,8 @@
 package io.github.hygienelabs.hygiene.validator;
 
+import io.github.hygienelabs.hygiene.model.ValidationContext;
+import org.apache.maven.project.MavenProject;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -31,6 +34,33 @@ public final class GitDiff {
             int next = changed.nextSetBit(startLine);
             return next >= 0 && next <= endLine;
         }
+    }
+
+    // the answer for the whole repository, kept for the other modules. for a large difference git needs seconds.
+    // a module can load the plugin with its own class loader, so only jdk types are kept
+    @SuppressWarnings("unchecked")
+    static Optional<Changes> shared(ValidationContext context) {
+        File repository = repository(context.getProjectRoot());
+        String branch = context.getConfiguration().getBaselineBranch();
+        String key = GitDiff.class.getName() + " " + branch + " " + repository;
+        MavenProject root = context.getReactorRoot();
+        synchronized (root) {
+            Object[] known = (Object[]) root.getContextValue(key);
+            if (known == null) {
+                known = changes(repository, branch).map(c -> new Object[]{c.files(), c.lines()}).orElse(new Object[0]);
+                root.setContextValue(key, known);
+            }
+            return known.length == 0 ? Optional.empty()
+                    : Optional.of(new Changes((Set<Path>) known[0], (Map<Path, BitSet>) known[1]));
+        }
+    }
+
+    // the closest folder with a .git, so that git doesn't have to be asked for it
+    private static File repository(File directory) {
+        for (File dir = directory.getAbsoluteFile(); dir != null; dir = dir.getParentFile()) {
+            if (new File(dir, ".git").exists()) return dir;
+        }
+        return directory;
     }
 
     // empty optional means git could not tell, which is not the same as nothing changed

@@ -33,6 +33,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 | [`HM-SRC-001`](rules/HM-SRC-001.md) | MergeConflictValidator | ERROR | no unresolved `<<<<<<<` / `>>>>>>>` conflict blocks |
 | [`HM-SRC-002`](rules/HM-SRC-002.md) | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
 | [`HM-SRC-003`](rules/HM-SRC-003.md) | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
+| [`HM-SRC-006`](rules/HM-SRC-006.md) | ExistingHelperValidator | INFO | a new helper method is not already in a library of the project (opt-in) |
 | [`HM-BLD-001`](rules/HM-BLD-001.md) | JavaVersionConsistencyValidator | WARNING / INFO | `maven.compiler.source/target/release` and `java.version` agree (INFO when none of them is set) |
 | [`HM-BLD-002`](rules/HM-BLD-002.md) | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
 | [`HM-SCM-001`](rules/HM-SCM-001.md) | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |

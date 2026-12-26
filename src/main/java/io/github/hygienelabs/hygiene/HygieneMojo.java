@@ -18,6 +18,7 @@ import io.github.hygienelabs.hygiene.validator.CommitHistoryValidator;
 import io.github.hygienelabs.hygiene.validator.ConventionalCommitValidator;
 import io.github.hygienelabs.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.hygienelabs.hygiene.validator.DuplicateDependencyValidator;
+import io.github.hygienelabs.hygiene.validator.ExistingHelperValidator;
 import io.github.hygienelabs.hygiene.validator.FileExistenceValidator;
 import io.github.hygienelabs.hygiene.validator.GitDiff;
 import io.github.hygienelabs.hygiene.validator.GitignoreValidator;
@@ -200,6 +201,9 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.checkTodos", defaultValue = "false")
     private boolean checkTodos;
 
+    @Parameter(property = "hygiene.checkExistingHelpers", defaultValue = "false")
+    private boolean checkExistingHelpers;
+
     @Parameter(property = "hygiene.disabledRules")
     private List<String> disabledRules = new ArrayList<>();
 
@@ -351,6 +355,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setCheckTodos(checkTodos);
         cfg.setDisabledRules(disabledRules);
         cfg.setScanCommitHistory(scanCommitHistory);
+        cfg.setCheckExistingHelpers(checkExistingHelpers);
         cfg.setCheckMigrations(checkMigrations);
         cfg.setMigrationPath(migrationPath);
         return cfg;
@@ -378,6 +383,7 @@ public class HygieneMojo extends AbstractMojo {
                 new CommitHistoryValidator(),
                 new MigrationValidator(),
                 new HiddenCharacterValidator(),
+                new ExistingHelperValidator(),
                 new AgentConfigValidator()
         );
     }

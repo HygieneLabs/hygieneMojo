@@ -34,6 +34,7 @@ class RulePagesTest {
     private static final Set<String> NOT_RUN = Set.of(
             "HM-BLD-002",                             // a large file
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003", // poms of dependencies in the local repository
+            "HM-SRC-006",                             // the jar of a library in the local repository
             "HM-VLN-001", "HM-VLN-002");              // an answer of OSV.dev
 
     // `path`, on `main`: and then the content, as a code block or as HTML when it has characters that
