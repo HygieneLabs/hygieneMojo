@@ -33,6 +33,7 @@ class RulePagesTest {
     // these need more than a few small files. their own tests cover them
     private static final Set<String> NOT_RUN = Set.of(
             "HM-BLD-002",                             // a large file
+            "HM-GOV-007",                             // a finished jar
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003", // poms of dependencies in the local repository
             "HM-VLN-001", "HM-VLN-002");              // an answer of OSV.dev
 

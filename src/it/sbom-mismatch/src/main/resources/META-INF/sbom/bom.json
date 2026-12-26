@@ -1,0 +1,7 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    { "type": "library", "group": "com.example", "name": "parser", "version": "1.4.0" }
+  ]
+}

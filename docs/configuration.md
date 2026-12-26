@@ -64,7 +64,7 @@ mvn verify -Dhygiene.skip=true
 | `checkVulnerabilities` | `hygiene.checkVulnerabilities` | `false` | look up dependencies on [OSV.dev](https://osv.dev) |
 | `osvApiUrl` | `hygiene.osvApiUrl` | `https://api.osv.dev` | OSV endpoint, for a mirror or proxy |
 | `osvTimeoutSeconds` | `hygiene.osvTimeoutSeconds` | `30` | timeout per OSV request |
-| `validateSbom` | `hygiene.validateSbom` | `false` | check that the build produced an SBOM |
+| `validateSbom` | `hygiene.validateSbom` | `false` | check that the build produced an SBOM, and that it lists what is in the jar |
 | `enableSpiRules` | `hygiene.enableSpiRules` | `true` | run [custom rules](custom-rules.md) found on the plugin classpath |
 | `readmeCandidates` | | `README.md`, `README`, `README.rst`... | accepted README names, replaces the defaults |
 | `licenseCandidates` | | `LICENSE`, `LICENSE.md`, `COPYING`... | accepted LICENSE names, replaces the defaults |

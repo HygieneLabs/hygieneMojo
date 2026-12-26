@@ -37,6 +37,8 @@ mvn hygiene:check -Dhygiene.checkVulnerabilities=true
 
 `validateSbom` checks that something else, such as [cyclonedx-maven-plugin](https://github.com/CycloneDX/cyclonedx-maven-plugin), generated a CycloneDX or SPDX file in `target/`. HygieneMojo does not generate one.
 
+It also looks into the finished jar and compares: a library that is in there but not in the SBOM is a WARNING, and so is another version ([`HM-GOV-007`](rules/HM-GOV-007.md)). This finds libraries that are packed into other libraries. It needs a CycloneDX file in JSON and the phase `verify`.
+
 ## Limits and the right phase
 
 **Only direct dependencies are checked** for licenses and vulnerabilities, not transitive ones. For full coverage, use a dedicated scanner as well.
