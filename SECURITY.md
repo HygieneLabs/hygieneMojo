@@ -23,16 +23,15 @@ A credential the plugin misses, or reports by mistake, is a normal bug. [Open an
 
 ## Verifying a release
 
-Every release on Maven Central is signed with the GPG key in [publickey.asc](publickey.asc) (fingerprint `54540F3FD0094D1D06953BFAAFA76CB2B5659B6B`).
+Every release on Maven Central is signed with the GPG key in [publickey.asc](publickey.asc). Its fingerprint is `54540F3FD0094D1D06953BFAAFA76CB2B5659B6B`.
 
-Download the `.jar` and its matching `.jar.asc` signature from the release folder on Maven Central, for example [version 0.7.1](https://repo1.maven.org/maven2/io/github/abhinandanjoshii/hygiene-maven-plugin/0.7.1/), then import the key and verify the archive:
+Download the `.jar` and its signature, the `.jar.asc` file, from the folder of the release on Maven Central, for example [version 0.8.0](https://repo1.maven.org/maven2/io/github/hygienelabs/hygiene-maven-plugin/0.8.0/). Versions before 0.8.0 are in [the folder of the old name](https://repo1.maven.org/maven2/io/github/abhinandanjoshii/hygiene-maven-plugin/) and have the same key. Then import the key and check the file:
 
 ```bash
 gpg --import publickey.asc
-gpg --verify hygiene-maven-plugin-0.7.1.jar.asc hygiene-maven-plugin-0.7.1.jar
+gpg --verify hygiene-maven-plugin-0.8.0.jar.asc hygiene-maven-plugin-0.8.0.jar
 ```
 
-A valid signature prints `Good signature from "Abhinandan Joshi <abhinandanjoshi2005@gmail.com>"` and `Primary key fingerprint: 5454 0F3F D009 4D1D 0695  3BFA AFA7 6CB2 B565 9B6B` (compare the fingerprint with the one above).
+The result is fine when `gpg` says `Good signature` and shows the fingerprint from above.
 
-`gpg` will also print `WARNING: This key is not certified with a trusted signature!` unless you have locally signed or marked the key as trusted in your keyring. That warning only reflects your local GPG trust database; as long as `gpg` reports `Good signature` and the primary key fingerprint matches, the signature is valid.
-
+It also prints `WARNING: This key is not certified with a trusted signature!`, unless you have signed the key or marked it as trusted yourself. The warning is only about your own list of trusted keys and says nothing about the file. That's why it is important to compare the fingerprint.
