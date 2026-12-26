@@ -463,6 +463,8 @@ class HardcodedSecretValidatorTest {
             "Map.of(\"password\", \"changeme\")",
             "Map.of(\"password\", \"db.password\")",
             "Set<String> masked = Set.of(\"password\", \"token\", \"authorization\", \"credentials\");",
+            "\".netrc\", \"_netrc\", \".pypirc\", \".git-credentials\", \".pgpass\", \".htpasswd\", \"kubeconfig\"",
+            "Set.of(\"pgpass\", \"htpasswd\", \"auth-token\", \"refresh_token\")",
             "messages.put(\"password\", \"Passwort\");",
             "map.put(\"password\", \"hunter2hunter2\" + suffix);"
     })
