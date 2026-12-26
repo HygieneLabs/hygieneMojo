@@ -26,7 +26,9 @@ public final class SnapshotDependencyValidator implements HygieneValidator {
                         PomLocations.of(context, dep, "version")));
             }
         }
-        for (DeclaredVersions.Declared declared : DeclaredVersions.of(context)) {
+        List<DeclaredVersions.Declared> declarations = new ArrayList<>(DeclaredVersions.of(context));
+        declarations.addAll(DeclaredVersions.inInactiveProfiles(context));
+        for (DeclaredVersions.Declared declared : declarations) {
             if (isSnapshot(declared.version())) {
                 findings.add(finding(declared.used() ? Severity.ERROR : Severity.WARNING,
                         declared.kind(), declared.coordinates(), declared.location()));
