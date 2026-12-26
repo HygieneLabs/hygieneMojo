@@ -450,8 +450,8 @@ In a reactor build the mojo runs once per module. Repository-wide checks scan th
 
 Each validator therefore declares a `ValidationScope`:
 
-* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, hidden character, AI agent, commit, history, migration and SBOM validators.
-* `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions, Java version, licenses and vulnerabilities.
+* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, hidden character, AI agent, commit, history, migration and SBOM existence validators.
+* `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions, Java version, licenses and vulnerabilities. The comparison of the SBOM with the jar runs there too, because each module has its own jar.
 
 ```text
 parent (execution root)      ROOT_ONLY + PER_MODULE   scans the whole tree, including modules
