@@ -442,6 +442,38 @@ class HardcodedSecretValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "Map<String, String> props = Map.of(\"password\", \"hunter2hunter2\");",
+            "Map.of(\"user\", \"sa\", \"db.password\", \"hunter2hunter2\")",
+            "props.put(\"client_secret\", \"hunter2hunter2\");",
+            "headers.add(\"token\", \"s3cr3t-t0ken-value\");"
+    })
+    void credentialPassedAsKeyAndValueIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String password = System.getProperty(\"password\", \"\");",
+            "log.info(\"password\", \"is missing\");",
+            "Map.of(\"password\", password)",
+            "Map.of(\"password\", \"${DB_PASSWORD}\")",
+            "Map.of(\"password\", \"changeme\")",
+            "Map.of(\"password\", \"db.password\")",
+            "Set<String> masked = Set.of(\"password\", \"token\", \"authorization\", \"credentials\");",
+            "messages.put(\"password\", \"Passwort\");",
+            "map.put(\"password\", \"hunter2hunter2\" + suffix);"
+    })
+    void keyAndValueThatAreNotASecretAreSkipped(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
             "static final String PASSWORD = \"password\";",
             "static final String SOCKS_PASSWORD = \"java.net.socks.password\";",
             "static final String CLIENT_SECRET = \"client-secret\";",
