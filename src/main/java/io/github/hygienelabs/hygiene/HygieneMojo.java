@@ -30,6 +30,7 @@ import io.github.hygienelabs.hygiene.validator.LicenseComplianceValidator;
 import io.github.hygienelabs.hygiene.validator.MergeConflictValidator;
 import io.github.hygienelabs.hygiene.validator.MigrationValidator;
 import io.github.hygienelabs.hygiene.validator.PluginVersionPinningValidator;
+import io.github.hygienelabs.hygiene.validator.SbomContentValidator;
 import io.github.hygienelabs.hygiene.validator.SbomExistenceValidator;
 import io.github.hygienelabs.hygiene.validator.SensitiveFileValidator;
 import io.github.hygienelabs.hygiene.validator.SnapshotDependencyValidator;
@@ -375,6 +376,7 @@ public class HygieneMojo extends AbstractMojo {
                 new LicenseComplianceValidator(),
                 new VulnerabilityCheckValidator(),
                 new SbomExistenceValidator(),
+                new SbomContentValidator(),
                 new CommitHistoryValidator(),
                 new MigrationValidator(),
                 new HiddenCharacterValidator(),

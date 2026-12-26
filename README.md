@@ -94,7 +94,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Secrets in the history | `HM-SEC-004` | secrets that a later commit removed | `scanCommitHistory` |
 | Vulnerabilities | `HM-VLN-*` | known vulnerabilities and malicious packages | `checkVulnerabilities` |
 | Licenses | `HM-LIC-*` | denied, unknown or missing licenses | `validateLicenses` |
-| SBOM | `HM-GOV-004`, `005` | missing, unreadable or empty SBOM | `validateSbom` |
+| SBOM | `HM-GOV-004`, `005`, `007` | missing or empty SBOM, libraries in the jar that it doesn't list | `validateSbom` |
 | Database migrations | `HM-DB-*` | edited or colliding Flyway migrations | `checkMigrations` |
 | Commit messages | `HM-SCM-001` | commits that don't follow Conventional Commits | `validateCommits` |
 | Console output and TODOs | `HM-SRC-002`, `003` | `System.out` in main sources, too many TODO comments | `checkSystemOut`, `checkTodos` |

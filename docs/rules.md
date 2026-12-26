@@ -22,6 +22,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 | [`HM-LIC-003`](rules/HM-LIC-003.md) | LicenseComplianceValidator | WARNING | licenses are recognized and in the allowed list (opt-in) |
 | [`HM-GOV-004`](rules/HM-GOV-004.md) | SbomExistenceValidator | WARNING | the build output contains an SBOM (opt-in) |
 | [`HM-GOV-005`](rules/HM-GOV-005.md) | SbomExistenceValidator | WARNING | the SBOM is readable and lists components (opt-in) |
+| [`HM-GOV-007`](rules/HM-GOV-007.md) | SbomContentValidator | WARNING / INFO | the SBOM lists each library in the finished jar, with the same version (opt-in) |
 | [`HM-DEP-001`](rules/HM-DEP-001.md) | SnapshotDependencyValidator | ERROR / WARNING | no `-SNAPSHOT` dependencies, plugins or parents, except modules of the same build. WARNING when a managed dependency is not used |
 | [`HM-DEP-002`](rules/HM-DEP-002.md) | DependencyVersionPinningValidator | ERROR / WARNING | no version ranges like `[1.0,2.0)`, no `LATEST` or `RELEASE`. WARNING when a managed dependency is not used |
 | [`HM-DEP-003`](rules/HM-DEP-003.md) | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
