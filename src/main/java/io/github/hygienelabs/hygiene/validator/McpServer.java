@@ -38,12 +38,61 @@ final class McpServer {
         List<String> words = new ArrayList<>(List.of(command.strip().split("\\s+")));
         words.addAll(args);
         words.set(0, program(words.get(0)));
-        // cmd /c npx, needed on windows
-        if (words.get(0).equals("cmd") && words.size() > 2) {
-            words = new ArrayList<>(words.subList(2, words.size()));
+        // cmd /c npx on windows, and sh -c "npx ..." hide the real command, so unwrap in a loop
+        while (!words.isEmpty()) {
+            String first = words.get(0);
+            if (first.equals("cmd") && words.size() > 2) {
+                words = new ArrayList<>(words.subList(2, words.size()));
+            } else if (Set.of("sh", "bash", "zsh", "dash").contains(first)) {
+                int flag = -1;
+                for (int i = 1; i < words.size(); i++) {
+                    if (words.get(i).matches("-[a-z]*c[a-z]*")) {
+                        flag = i;
+                        break;
+                    }
+                }
+                if (flag < 0 || flag + 1 >= words.size()) {
+                    break;
+                }
+                String script = words.get(flag + 1);
+                for (String separator : List.of(";", "&&", "||", "|")) {
+                    int cut = script.indexOf(separator);
+                    if (cut >= 0) {
+                        script = script.substring(0, cut);
+                    }
+                }
+                words = new ArrayList<>();
+                for (String token : script.replace((char) 9, ' ').split(" ")) {
+                    String word = token;
+                    while (!word.isEmpty() && (word.charAt(0) == 34 || word.charAt(0) == 39)) {
+                        word = word.substring(1);
+                    }
+                    while (!word.isEmpty()
+                            && (word.charAt(word.length() - 1) == 34
+                                    || word.charAt(word.length() - 1) == 39)) {
+                        word = word.substring(0, word.length() - 1);
+                    }
+                    if (!word.isEmpty()) {
+                        words.add(word);
+                    }
+                }
+                while (!words.isEmpty() && words.get(0).matches("[A-Za-z_][A-Za-z0-9_]*=.*")) {
+                    words.remove(0);
+                }
+                if (!words.isEmpty() && words.get(0).equals("exec")) {
+                    words.remove(0);
+                }
+                if (words.isEmpty()) {
+                    break;
+                }
+            } else {
+                break;
+            }
             words.set(0, program(words.get(0)));
         }
-
+        if (words.isEmpty()) {
+            return null;
+        }
         String spec;
         Pattern pinned;
         if (starts(words, "npx") || starts(words, "bunx")) {
@@ -62,6 +111,10 @@ final class McpServer {
         } else if (starts(words, "pipx", "run")) {
             spec = target(words, 2, PYTHON_OPTIONS, Set.of("--spec"));
             pinned = PYTHON_VERSION;
+        } else if (starts(words, "docker", "container", "run")
+                || starts(words, "podman", "container", "run")) {
+            spec = target(words, 3, CONTAINER_OPTIONS, Set.of());
+            pinned = IMAGE_VERSION;
         } else if (starts(words, "docker", "run") || starts(words, "podman", "run")) {
             spec = target(words, 2, CONTAINER_OPTIONS, Set.of());
             pinned = IMAGE_VERSION;
