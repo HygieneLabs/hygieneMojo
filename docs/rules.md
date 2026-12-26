@@ -39,6 +39,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 | [`HM-GOV-001`](rules/HM-GOV-001.md) | FileExistenceValidator | WARNING | a README exists in the project root |
 | [`HM-GOV-002`](rules/HM-GOV-002.md) | FileExistenceValidator | WARNING | a LICENSE exists in the project root |
 | [`HM-GOV-003`](rules/HM-GOV-003.md) | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
+| [`HM-GOV-006`](rules/HM-GOV-006.md) | ReadmeVersionValidator | WARNING | the README does not show an older version of the project than the newest release tag |
 
 ## AI agent and MCP security
 
