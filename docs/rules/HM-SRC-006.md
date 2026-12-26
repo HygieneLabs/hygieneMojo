@@ -6,7 +6,7 @@ A static method that you added or changed has the same name and fitting types as
 
 ## Why it matters
 
-Small helpers such as `isBlank` or `sha256Hex` are written again and again, by people and even more by AI tools, which often don't know what the project already uses. Every copy has to be read, tested and fixed on its own. A review rarely notices it, because the new code looks fine.
+Small helpers such as `isBlank` or `sha256Hex` are written again and again, by people and by AI tools, because they don't know what the project already uses. Every copy has to be read, tested and fixed on its own. A review rarely notices it, because the new code looks fine.
 
 ## Reported
 
