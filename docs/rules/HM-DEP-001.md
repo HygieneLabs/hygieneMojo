@@ -2,7 +2,7 @@
 
 **Severity:** ERROR / WARNING · **Default:** on · **Validator:** `SnapshotDependencyValidator`
 
-A dependency, a plugin or the parent has a version that ends with `-SNAPSHOT`, or with the date and time of one SNAPSHOT, such as `1.0.0-20251225.101112-3`. Modules of the same build are fine. For a managed dependency that nothing uses, it is a WARNING.
+A dependency, a plugin or the parent has a version that ends with `-SNAPSHOT`, or with the date and time of one SNAPSHOT, such as `1.0.0-20251225.101112-3`. Modules of the same build are fine. For a managed dependency that nothing uses, it is a WARNING. So it is for a dependency, a managed dependency or a plugin in a profile that isn't active.
 
 ## Why it matters
 
@@ -36,6 +36,25 @@ A SNAPSHOT can change every day. Today's build and tomorrow's build of the same 
         </plugin>
     </plugins>
 </build>
+```
+
+### In an inactive profile
+
+`pom.xml`:
+
+```xml
+<profiles>
+    <profile>
+        <id>release</id>
+        <dependencies>
+            <dependency>
+                <groupId>com.example</groupId>
+                <artifactId>client</artifactId>
+                <version>1.0-SNAPSHOT</version>
+            </dependency>
+        </dependencies>
+    </profile>
+</profiles>
 ```
 
 ## Not reported

@@ -5,15 +5,21 @@ import io.github.hygienelabs.hygiene.model.ValidationContext;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Extension;
+import org.apache.maven.model.InputLocationTracker;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.Profile;
 import org.apache.maven.project.MavenProject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.stream.Collectors;
 
-// the versions a pom uses outside <dependencies>: parent, plugins, build extensions and dependency management
+// the versions a pom uses outside <dependencies>: parent, plugins, build extensions, dependency management
+// and inactive profiles
 final class DeclaredVersions {
 
     // an entry in dependency management has no effect until something uses it
@@ -67,6 +73,52 @@ final class DeclaredVersions {
 
         result.removeIf(d -> d.version() == null || isSibling(context, d.groupId(), d.artifactId(), d.version()));
         return result;
+    }
+
+    // maven leaves these out of the effective model
+    static List<Declared> inInactiveProfiles(ValidationContext context) {
+        MavenProject project = context.getProject();
+        // a profile of the settings can have the same id as one of the pom
+        Set<String> activeIds = project.getActiveProfiles().stream()
+                .filter(p -> "pom".equals(p.getSource()))
+                .map(Profile::getId)
+                .collect(Collectors.toSet());
+        List<Declared> result = new ArrayList<>();
+
+        for (Profile profile : PomModels.raw(project).getProfiles()) {
+            if (activeIds.contains(profile.getId())) continue;
+            for (Dependency dep : profile.getDependencies()) {
+                result.add(inProfile(context, profile, "dependency", dep.getGroupId(),
+                        dep.getArtifactId(), dep.getVersion(), dep));
+            }
+            if (profile.getDependencyManagement() != null) {
+                for (Dependency dep : profile.getDependencyManagement().getDependencies()) {
+                    result.add(inProfile(context, profile, "import".equals(dep.getScope())
+                                    ? "imported BOM" : "managed dependency", dep.getGroupId(),
+                            dep.getArtifactId(), dep.getVersion(), dep));
+                }
+            }
+            if (profile.getBuild() != null) {
+                for (Plugin plugin : profile.getBuild().getPlugins()) {
+                    result.add(inProfile(context, profile, "plugin", plugin.getGroupId(),
+                            plugin.getArtifactId(), plugin.getVersion(), plugin));
+                }
+            }
+        }
+
+        result.removeIf(d -> d.version() == null || isSibling(context, d.groupId(), d.artifactId(), d.version()));
+        return result;
+    }
+
+    private static Declared inProfile(ValidationContext context, Profile profile, String kind, String groupId,
+                                      String artifactId, String version, InputLocationTracker element) {
+        MavenProject project = context.getProject();
+        Properties properties = profile.getProperties();
+        return new Declared(kind + " in profile '" + profile.getId() + "'",
+                PomModels.interpolate(project, properties, groupId),
+                PomModels.interpolate(project, properties, artifactId),
+                PomModels.interpolate(project, properties, version), false,
+                PomLocations.of(context, element, "version"));
     }
 
     // those are checked with the version that is really used

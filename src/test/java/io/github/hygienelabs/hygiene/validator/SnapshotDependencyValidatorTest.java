@@ -4,7 +4,12 @@ import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
+import org.apache.maven.model.Build;
 import org.apache.maven.model.Dependency;
+import org.apache.maven.model.DependencyManagement;
+import org.apache.maven.model.Model;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.model.Profile;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -115,5 +120,108 @@ class SnapshotDependencyValidatorTest {
 
         assertThat(run(dep)).singleElement()
                 .satisfies(f -> assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 27)));
+    }
+
+    @Test
+    void snapshotInAnInactiveProfileIsWarning() {
+        Dependency dep = dependency("com.example", "client", "1.0-SNAPSHOT");
+        dep.setLocation("version", locationIn(root.resolve("pom.xml"), 9));
+        Profile release = profile("release");
+        release.addDependency(dep);
+
+        assertThat(validator.validate(context(withProfiles(release)))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-001");
+            assertThat(f.message())
+                    .contains("SNAPSHOT dependency in profile 'release' detected: com.example:client:1.0-SNAPSHOT");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 9));
+        });
+    }
+
+    @Test
+    void pluginsAndManagedDependenciesOfAProfileAreChecked() {
+        Profile release = profile("release");
+        DependencyManagement management = new DependencyManagement();
+        management.addDependency(dependency("com.example", "bom", "1.0-SNAPSHOT"));
+        release.setDependencyManagement(management);
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("com.example");
+        plugin.setArtifactId("acme-maven-plugin");
+        plugin.setVersion("2.0-SNAPSHOT");
+        Build build = new Build();
+        build.addPlugin(plugin);
+        release.setBuild(build);
+
+        assertThat(validator.validate(context(withProfiles(release))))
+                .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING))
+                .extracting(Finding::message)
+                .satisfiesExactly(
+                        m -> assertThat(m).contains("managed dependency in profile 'release'", "com.example:bom"),
+                        m -> assertThat(m).contains("plugin in profile 'release'", "acme-maven-plugin"));
+    }
+
+    @Test
+    void propertiesOfTheProfileCountBeforeTheOnesOfTheProject() {
+        Profile snapshot = profile("next");
+        snapshot.addProperty("client.version", "2.0-SNAPSHOT");
+        snapshot.addDependency(dependency("com.example", "client", "${client.version}"));
+        Profile released = profile("release");
+        released.addProperty("server.version", "1.0");
+        released.addDependency(dependency("com.example", "server", "${server.version}"));
+        MavenProject project = withProfiles(snapshot, released);
+        project.getModel().addProperty("client.version", "1.0");
+        project.getModel().addProperty("server.version", "1.0-SNAPSHOT");
+
+        assertThat(validator.validate(context(project))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("com.example:client:2.0-SNAPSHOT"));
+    }
+
+    @Test
+    void activeProfileIsReportedOnce() {
+        Profile release = profile("release");
+        release.addDependency(dependency("com.example", "client", "1.0-SNAPSHOT"));
+        MavenProject project = withProfiles(release);
+        // maven adds the dependencies of an active profile to the effective model
+        project.getModel().addDependency(dependency("com.example", "client", "1.0-SNAPSHOT"));
+        project.setActiveProfiles(List.of(release));
+
+        assertThat(validator.validate(context(project))).singleElement()
+                .satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
+    }
+
+    @Test
+    void activeProfileOfTheSettingsDoesNotHideTheOneOfThePom() {
+        Profile release = profile("release");
+        release.addDependency(dependency("com.example", "client", "1.0-SNAPSHOT"));
+        Profile settings = profile("release");
+        settings.setSource("settings.xml");
+        MavenProject project = withProfiles(release);
+        project.setActiveProfiles(List.of(settings));
+
+        assertThat(validator.validate(context(project))).hasSize(1);
+    }
+
+    @Test
+    void modulesOfTheSameBuildPassInProfiles() {
+        Profile release = profile("release");
+        release.addDependency(dependency("com.example", "core", "${project.version}"));
+        MavenProject project = withProfiles(release);
+        project.setVersion("1.1-SNAPSHOT");
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    private static Profile profile(String id) {
+        Profile profile = new Profile();
+        profile.setId(id);
+        return profile;
+    }
+
+    private MavenProject withProfiles(Profile... profiles) {
+        MavenProject project = project(root);
+        Model raw = new Model();
+        for (Profile profile : profiles) raw.addProfile(profile);
+        project.setOriginalModel(raw);
+        return project;
     }
 }
