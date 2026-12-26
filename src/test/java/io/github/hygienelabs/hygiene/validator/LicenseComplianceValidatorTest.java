@@ -158,6 +158,30 @@ class LicenseComplianceValidatorTest {
     }
 
     @Test
+    void choicesWithFullNamesAreNormalizedBeforeMatching() throws IOException {
+        pom("a", licenses("Apache License 2.0 OR MIT License"));
+        cfg.setAllowedLicenses(List.of("Apache License 2.0", "MIT License"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
+    void choicesOfDeniedLicensesAreRecognized() throws IOException {
+        pom("a", licenses("GPL-3.0 OR AGPL-3.0"));
+        cfg.setDeniedLicenses(List.of("GPL-3.0", "AGPL-3.0"));
+
+        assertThat(run(lib("a"))).singleElement().satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-LIC-002"));
+    }
+
+    @Test
+    void wholeExpressionInTheAllowedListKeepsWorking() throws IOException {
+        pom("a", licenses("Apache-2.0 OR MIT"));
+        cfg.setAllowedLicenses(List.of("Apache-2.0 OR MIT"));
+
+        assertThat(run(lib("a"))).isEmpty();
+    }
+
+    @Test
     void andExpressionIsNotSplitIntoChoices() throws IOException {
         pom("a", licenses("Apache-2.0 AND MIT"));
         cfg.setAllowedLicenses(List.of("Apache-2.0"));
