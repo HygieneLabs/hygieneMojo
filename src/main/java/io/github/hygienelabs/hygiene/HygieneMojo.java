@@ -30,8 +30,10 @@ import io.github.hygienelabs.hygiene.validator.LicenseComplianceValidator;
 import io.github.hygienelabs.hygiene.validator.MergeConflictValidator;
 import io.github.hygienelabs.hygiene.validator.MigrationValidator;
 import io.github.hygienelabs.hygiene.validator.PluginVersionPinningValidator;
+import io.github.hygienelabs.hygiene.validator.ReadmeVersionValidator;
 import io.github.hygienelabs.hygiene.validator.SbomExistenceValidator;
 import io.github.hygienelabs.hygiene.validator.SensitiveFileValidator;
+import io.github.hygienelabs.hygiene.validator.SourceSuppressionValidator;
 import io.github.hygienelabs.hygiene.validator.SnapshotDependencyValidator;
 import io.github.hygienelabs.hygiene.validator.SystemOutValidator;
 import io.github.hygienelabs.hygiene.validator.TodoCommentValidator;
@@ -81,7 +83,7 @@ public class HygieneMojo extends AbstractMojo {
     // a vulnerability can be published against a pom nobody touched, HM-SRC-003 summarizes the whole project,
     // and the others compare with the branch themselves
     private static final Set<String> NOT_BASELINED = Set.of(
-            "HM-VLN-001", "HM-SEC-004", "HM-SRC-003", "HM-DB-001", "HM-DB-002", "HM-DB-003");
+            "HM-VLN-001", "HM-SEC-004", "HM-SRC-003", "HM-DB-001", "HM-DB-002", "HM-DB-003", "HM-SRC-005");
 
     private static final String SKIPPED_CHECKS_WARNED = "hygiene.repositoryChecksSkippedWarned";
     private static final String DEFAULT_PLUGIN_KEY = "io.github.hygienelabs:hygiene-maven-plugin";
@@ -199,6 +201,15 @@ public class HygieneMojo extends AbstractMojo {
 
     @Parameter(property = "hygiene.checkTodos", defaultValue = "false")
     private boolean checkTodos;
+
+    @Parameter(property = "hygiene.suppressWarningsLimit")
+    private Integer suppressWarningsLimit;
+
+    @Parameter(property = "hygiene.noSonarLimit")
+    private Integer noSonarLimit;
+
+    @Parameter(property = "hygiene.disabledTestsLimit")
+    private Integer disabledTestsLimit;
 
     @Parameter(property = "hygiene.disabledRules")
     private List<String> disabledRules = new ArrayList<>();
@@ -349,6 +360,9 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setValidateSbom(validateSbom);
         cfg.setCheckSystemOut(checkSystemOut);
         cfg.setCheckTodos(checkTodos);
+        cfg.setSuppressWarningsLimit(suppressWarningsLimit);
+        cfg.setNoSonarLimit(noSonarLimit);
+        cfg.setDisabledTestsLimit(disabledTestsLimit);
         cfg.setDisabledRules(disabledRules);
         cfg.setScanCommitHistory(scanCommitHistory);
         cfg.setCheckMigrations(checkMigrations);
@@ -371,6 +385,7 @@ public class HygieneMojo extends AbstractMojo {
                 new GitignoreValidator(),
                 new SystemOutValidator(),
                 new TodoCommentValidator(),
+                new SourceSuppressionValidator(),
                 new ConventionalCommitValidator(),
                 new LicenseComplianceValidator(),
                 new VulnerabilityCheckValidator(),
@@ -378,7 +393,8 @@ public class HygieneMojo extends AbstractMojo {
                 new CommitHistoryValidator(),
                 new MigrationValidator(),
                 new HiddenCharacterValidator(),
-                new AgentConfigValidator()
+                new AgentConfigValidator(),
+                new ReadmeVersionValidator()
         );
     }
 

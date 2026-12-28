@@ -13,11 +13,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class TodoCommentValidator implements HygieneValidator {
 
-    private static final Set<String> SCANNED_EXTENSIONS = Set.of(
+    static final Set<String> SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".md", ".sql", ".groovy", ".kt"
     );
@@ -93,6 +94,24 @@ public class TodoCommentValidator implements HygieneValidator {
                 fileLines.computeIfAbsent(relativePath, k -> new ArrayList<>()).add(i + 1);
             }
         }
+    }
+
+    static List<Integer> commentMarkerLines(File file, Pattern marker) {
+        if (!ValidatorFileUtils.hasExtension(file.getName(), SCANNED_EXTENSIONS)) return List.of();
+
+        List<String> lines = ValidatorFileUtils.readLinesSilently(file);
+        CommentStyle style = commentStyle(file.getName());
+        boolean singleQuoteBlocks = file.getName().toLowerCase(Locale.ROOT).endsWith(".groovy");
+        ScanState state = ScanState.CODE;
+        List<Integer> markerLines = new ArrayList<>();
+
+        for (int i = 0; i < lines.size(); i++) {
+            StringBuilder comment = new StringBuilder();
+            state = extractComment(lines.get(i), style, singleQuoteBlocks, state, comment);
+            Matcher matcher = marker.matcher(comment);
+            while (matcher.find()) markerLines.add(i + 1);
+        }
+        return markerLines;
     }
 
     private enum CommentStyle { C_STYLE, XML_HTML, YAML, PROPERTIES, SQL }

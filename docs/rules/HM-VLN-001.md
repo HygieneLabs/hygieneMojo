@@ -38,7 +38,7 @@ Attackers read the same database.
 
 ## How to fix it
 
-Update the dependency. The finding has the ID of the vulnerability, and its page on OSV.dev says which version has the fix. If there is none yet, or the problem doesn't concern you, add a [waiver](../existing-projects.md#waivers) with the reason and a date.
+Update the dependency. The finding includes a fixed version when the OSV advisory names one for the installed Maven package and affected version range. This is a fix for this advisory, not a claim that the new version has no other vulnerabilities. If no fixed version is known, the finding still has the ID of the vulnerability; see its page on OSV.dev. If there is none yet, or the problem doesn't concern you, add a [waiver](../existing-projects.md#waivers) with the reason and a date.
 
 ## Good to know
 

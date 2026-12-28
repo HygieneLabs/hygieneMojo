@@ -17,6 +17,9 @@ public final class HygieneConfiguration {
     private List<String> additionalSkipDirectories          = new ArrayList<>();
     private List<String> additionalRequiredGitignorePatterns = new ArrayList<>();
     private int todoThreshold = 20;
+    private Integer suppressWarningsLimit;
+    private Integer noSonarLimit;
+    private Integer disabledTestsLimit;
     private boolean validateCommits = false;
     private int commitCheckCount = 20;
     private List<String> allowedCommitTypes = new ArrayList<>();
@@ -71,6 +74,18 @@ public final class HygieneConfiguration {
         return todoThreshold;
     }
 
+    public Integer getSuppressWarningsLimit() {
+        return suppressWarningsLimit;
+    }
+
+    public Integer getNoSonarLimit() {
+        return noSonarLimit;
+    }
+
+    public Integer getDisabledTestsLimit() {
+        return disabledTestsLimit;
+    }
+
     public void setAdditionalScannedExtensions(List<String> v) {
         this.additionalScannedExtensions = v != null ? new ArrayList<>(v) : new ArrayList<>();
     }
@@ -101,6 +116,21 @@ public final class HygieneConfiguration {
 
     public void setTodoThreshold(int v) {
         this.todoThreshold = v;
+    }
+
+    public void setSuppressWarningsLimit(Integer v) {
+        if (v != null && v < 0) throw new IllegalArgumentException("suppressWarningsLimit must be >= 0, got: " + v);
+        this.suppressWarningsLimit = v;
+    }
+
+    public void setNoSonarLimit(Integer v) {
+        if (v != null && v < 0) throw new IllegalArgumentException("noSonarLimit must be >= 0, got: " + v);
+        this.noSonarLimit = v;
+    }
+
+    public void setDisabledTestsLimit(Integer v) {
+        if (v != null && v < 0) throw new IllegalArgumentException("disabledTestsLimit must be >= 0, got: " + v);
+        this.disabledTestsLimit = v;
     }
 
     public boolean isValidateCommits() {

@@ -34,6 +34,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: python3 .github/scripts/contributors.py
 
+      - name: Architecture
+        run: python3 .github/scripts/architecture.py
+
       - name: Build the pages
         run: |
           python3 -m venv "$RUNNER_TEMP/tools"

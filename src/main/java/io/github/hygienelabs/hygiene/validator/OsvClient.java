@@ -67,7 +67,18 @@ final class OsvClient {
 
     record Package(String name, String version) {}
 
-    record Vuln(String id, String cve, String summary, String severity) {}
+    record Vuln(String id, String cve, String summary, String severity, String fixedVersion) {
+        Vuln(String id, String cve, String summary, String severity) {
+            this(id, cve, summary, severity, null);
+        }
+    }
+
+    private record Advisory(Vuln vuln, Object affected) {
+        Vuln forPackage(Package pkg) {
+            String fix = OsvFixedVersion.find(affected, pkg);
+            return fix == null ? vuln : new Vuln(vuln.id(), vuln.cve(), vuln.summary(), vuln.severity(), fix);
+        }
+    }
 
     private record Query(Package pkg, String pageToken) {}
 
@@ -75,7 +86,7 @@ final class OsvClient {
         Map<Package, Set<String>> ids = queryIds(packages);
 
         // the batch endpoint returns bare ids, summary and severity need a lookup per vulnerability
-        Map<String, Vuln> details = new LinkedHashMap<>();
+        Map<String, Advisory> details = new LinkedHashMap<>();
         for (Set<String> perPackage : ids.values()) {
             for (String id : perPackage) {
                 if (!details.containsKey(id)) details.put(id, fetch(id));
@@ -83,7 +94,8 @@ final class OsvClient {
         }
 
         Map<Package, List<Vuln>> result = new LinkedHashMap<>();
-        ids.forEach((pkg, vulnIds) -> result.put(pkg, vulnIds.stream().map(details::get).toList()));
+        ids.forEach((pkg, vulnIds) -> result.put(pkg, vulnIds.stream()
+                .map(id -> details.get(id).forPackage(pkg)).toList()));
         return result;
     }
 
@@ -137,7 +149,7 @@ final class OsvClient {
                 .collect(Collectors.joining(",", "{\"queries\":[", "]}"));
     }
 
-    private Vuln fetch(String id) throws InterruptedException {
+    private Advisory fetch(String id) throws InterruptedException {
         try {
             Map<String, Object> vuln = JsonReader.parseObject(
                     getWithRetries("/v1/vulns/" + URLEncoder.encode(id, StandardCharsets.UTF_8)));
@@ -148,10 +160,10 @@ final class OsvClient {
             String summary = vuln.get("summary") instanceof String s ? s : "";
             String severity = map(vuln.get("database_specific")).get("severity") instanceof String s
                     ? s.toUpperCase(Locale.ROOT) : cvssRating(vuln.get("severity"), id);
-            return new Vuln(id, cve, summary, severity);
+            return new Advisory(new Vuln(id, cve, summary, severity), vuln.get("affected"));
         } catch (IOException | IllegalStateException e) {
             // the vulnerability is confirmed either way, don't lose it over missing details
-            return new Vuln(id, null, "", id.startsWith("MAL-") ? MALICIOUS : NOT_LOADED);
+            return new Advisory(new Vuln(id, null, "", id.startsWith("MAL-") ? MALICIOUS : NOT_LOADED), null);
         }
     }
 

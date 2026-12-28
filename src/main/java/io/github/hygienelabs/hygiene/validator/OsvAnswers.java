@@ -25,7 +25,7 @@ final class OsvAnswers {
     private OsvAnswers() {}
 
     // a module can load the plugin with its own class loader, so only jdk types are kept on the root project:
-    // per package, a future with its vulnerabilities as {id, cve, summary, severity}
+    // per package, a future with its vulnerabilities as {id, cve, summary, severity, fixedVersion}
     @SuppressWarnings("unchecked")
     static ConcurrentMap<String, CompletableFuture<List<String[]>>> of(MavenProject root) {
         synchronized (root) {
@@ -110,10 +110,10 @@ final class OsvAnswers {
     }
 
     private static List<String[]> encode(List<OsvClient.Vuln> vulns) {
-        return vulns.stream().map(v -> new String[]{v.id(), v.cve(), v.summary(), v.severity()}).toList();
+        return vulns.stream().map(v -> new String[]{v.id(), v.cve(), v.summary(), v.severity(), v.fixedVersion()}).toList();
     }
 
     private static List<OsvClient.Vuln> decode(List<String[]> vulns) {
-        return vulns.stream().map(v -> new OsvClient.Vuln(v[0], v[1], v[2], v[3])).toList();
+        return vulns.stream().map(v -> new OsvClient.Vuln(v[0], v[1], v[2], v[3], v.length > 4 ? v[4] : null)).toList();
     }
 }

@@ -3,13 +3,17 @@ package io.github.hygienelabs.hygiene.validator;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.HygieneConfiguration;
 import io.github.hygienelabs.hygiene.model.Severity;
+import io.github.hygienelabs.hygiene.model.ValidationContext;
+import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static io.github.hygienelabs.hygiene.TestProjects.context;
+import static io.github.hygienelabs.hygiene.TestProjects.project;
 import static io.github.hygienelabs.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -194,5 +198,68 @@ class GitignoreValidatorTest {
         assertThat(validator.validate(context(root)))
                 .hasSize(3)
                 .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.INFO));
+    }
+
+    @Test
+    void targetOfTheRootOnlyDoesNotCoverModules() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("target/", "/target/"));
+
+        assertThat(validator.validate(reactor("b/c", "a"))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.message()).contains("Maven build output (target) in the modules: a, b/c.", "target/");
+            assertThat(f.location().filePath()).isEqualTo(".gitignore");
+        });
+    }
+
+    @Test
+    void targetInEveryFolderCoversModules() throws Exception {
+        write(root, ".gitignore", COMPLETE);
+
+        assertThat(validator.validate(reactor("a", "b/c"))).isEmpty();
+    }
+
+    @Test
+    void onlyTheModulesThatAreNotCoveredAreNamed() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("target/", "/target/\n/a/target/"));
+
+        assertThat(validator.validate(reactor("a", "b"))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("in the modules: b."));
+    }
+
+    @Test
+    void gitignoreOfAModuleOrOfAFolderAboveItCounts() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("target/", "/target/"));
+        write(root, "a/.gitignore", "/target/\n");
+        write(root, "b/.gitignore", "/c/target/\n");
+
+        assertThat(validator.validate(reactor("a", "b/c"))).isEmpty();
+    }
+
+    @Test
+    void moduleOutsideTheRootIsNotChecked() throws Exception {
+        write(root, "parent/.gitignore", COMPLETE.replace("target/", "/target/"));
+        MavenProject parent = project(root.resolve("parent"));
+
+        ValidationContext context = ValidationContext.builder()
+                .project(parent)
+                .reactorProjects(List.of(parent, project(root.resolve("sibling"))))
+                .build();
+
+        assertThat(validator.validate(context)).isEmpty();
+    }
+
+    @Test
+    void targetThatIsMissingEverywhereIsReportedOnce() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("target/\n", ""));
+
+        assertThat(validator.validate(reactor("a"))).singleElement()
+                .satisfies(f -> assertThat(f.message()).doesNotContain("in the modules"));
+    }
+
+    private ValidationContext reactor(String... modules) {
+        MavenProject parent = project(root);
+        List<MavenProject> projects = new ArrayList<>(List.of(parent));
+        for (String module : modules) projects.add(project(root.resolve(module)));
+        return ValidationContext.builder().project(parent).reactorProjects(projects).build();
     }
 }

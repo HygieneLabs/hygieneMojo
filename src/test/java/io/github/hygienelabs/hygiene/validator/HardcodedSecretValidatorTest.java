@@ -466,6 +466,26 @@ class HardcodedSecretValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "@Value(\"${db.password}\") String password;",
+            "@Value(\"${db.password:}\") String password;",
+            "@Value(\"${db.password:${DB_PASSWORD}}\") String password;",
+            "@Value(\"${db.password:changeme}\") String password;",
+            "@Value(\"${spring.datasource.password:db.password}\") String password;",
+            "@Value(\"${app.token-header:X-Auth-Token}\") String header;",
+            "@Value(\"${jwt.token-validity:86400000}\") long validity;",
+            "@Value(\"${auth.token:Authorization}\") String header;",
+            "@Value(\"${db.password:Change Me}\") String password;",
+            "String command = \"run ${DB_PASSWORD:?missing-value}\";",
+            "String command = \"run ${DB_PASSWORD:+--password}\";"
+    })
+    void springDefaultThatIsNotASecretIsSkipped(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
             "static final String PASSWORD = \"password\";",
             "static final String SOCKS_PASSWORD = \"java.net.socks.password\";",
             "static final String CLIENT_SECRET = \"client-secret\";",
@@ -485,13 +505,57 @@ class HardcodedSecretValidatorTest {
             "private static final String DB_PASSWORD = \"Tr0ub4dor&3\";",
             "@Login(user = \"sa\", password = \"hunter2hunter2\")",
             "String url = \"jdbc:mysql://db/app?user=sa&password=hunter2hunter2\";",
-            "char quote = '\"'; String token = \"s3cr3t-t0ken-value\";"
+            "char quote = '\"'; String token = \"s3cr3t-t0ken-value\";",
+            "@Value(\"${db.password:hunter2hunter2}\") String password;",
+            "@Value(\"${oauth.client.secret:hunter2hunter2}\") private String clientSecret;"
     })
     void literalCredentialInCodeIsError(String line) throws Exception {
         write(root, "src/main/java/A.java", line + "\n");
 
         assertThat(validator.validate(context(root))).singleElement()
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Map<String, String> props = Map.of(\"password\", \"hunter2hunter2\");",
+            "Map.of(\"user\", \"sa\", \"db.password\", \"hunter2hunter2\")",
+            "props.put(\"client_secret\", \"hunter2hunter2\");",
+            "headers.add(\"token\", \"s3cr3t-t0ken-value\");",
+            "Map.of(\"user\", user.name(), \"password\", \"hunter2hunter2\")",
+            "Map.entry(\"password\", \"hunter2hunter2\")",
+            "container.addEnv(\"OPENSEARCH_INITIAL_ADMIN_PASSWORD\", \"hunter2hunter2\");"
+    })
+    void credentialPassedAsKeyAndValueIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String password = System.getProperty(\"password\", \"\");",
+            "log.info(\"password\", \"is missing\");",
+            "Map.of(\"password\", password)",
+            "Map.of(\"password\", \"${DB_PASSWORD}\")",
+            "Map.of(\"password\", \"changeme\")",
+            "Map.of(\"password\", \"db.password\")",
+            "Set<String> masked = Set.of(\"password\", \"token\", \"authorization\", \"credentials\");",
+            "\".netrc\", \"_netrc\", \".pypirc\", \".git-credentials\", \".pgpass\", \".htpasswd\", \"kubeconfig\"",
+            "Set.of(\"pgpass\", \"htpasswd\", \"auth-token\", \"refresh_token\")",
+            "messages.put(\"password\", \"Passwort\");",
+            "map.put(\"password\", \"hunter2hunter2\" + suffix);",
+            "Ssl ssl = getSsl(null, \"password\", \"classpath:test.jks\");",
+            "this(\"client-keystore.p12\", \"password\", \"client-truststore.p12\", \"password\");",
+            "table.addColumn(\"password\", \"VARCHAR(255)\");",
+            "List.of(\"username\", \"password\", \"oauth2\");",
+            "Map.of(\"field\", \"password\", \"hunter2hunter2\", \"x\")"
+    })
+    void keyAndValueThatAreNotASecretAreSkipped(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
     }
 
     @ParameterizedTest
@@ -704,6 +768,47 @@ class HardcodedSecretValidatorTest {
         assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "backup.sh | mysql --user app --password hunter2hunter2",
+            "deploy.sh | curl -u app:hunter2hunter2 https://example.org",
+            "deploy.sh | curl -s --user 'app:hunter2hunter2' https://example.org",
+            "login.sh | docker login --username app --password \"hunter2hunter2\" registry.example.org",
+            ".github/workflows/ci.yml | run: mysql --password hunter2hunter2 -e 'select 1'"
+    })
+    void passwordOnTheCommandLineIsFound(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("command line").doesNotContain("hunter2hunter2");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "backup.sh | mysql --user app --password \"$DB_PASSWORD\"",
+            "backup.sh | mysql --user app --password ${DB_PASSWORD}",
+            "login.sh | docker login --username app --password-stdin < token.txt",
+            "backup.sh | mysql --password --user app",
+            "deploy.sh | curl -u \"$USER:$PASS\" https://example.org",
+            "deploy.sh | curl -u app:$API_PASSWORD https://example.org",
+            "deploy.sh | curl -u app: https://example.org",
+            "run.sh | docker run -u app:appgroup image",
+            "deploy.bat | mysql --user app --password %DB_PASSWORD%",
+            "deploy.cmd | curl -u app:!API_PASSWORD! https://example.org",
+            "deploy.cmd | curl -u %USER%:%PASS% https://example.org",
+            "backup.sh | mysql --password changeme",
+            "backup.sh | echo \"  --password PASSWORD  the password of the user\"",
+            "deploy.sh | curl -u user:password https://example.org",
+            "deploy.sh | curl -fsSO https://example.org/a.tar && docker run -u app:appgroup image"
+    })
+    void passwordReadFromSomewhereElseOnTheCommandLineIsSkipped(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
+    }
+
     @Test
     void valuesProducedAtRunTimeAreNotSecrets() throws Exception {
         write(root, "deploy.sh", String.join("\n",
@@ -764,6 +869,12 @@ class HardcodedSecretValidatorTest {
             "xoxb, -123456789012-abcdefGHIJ, Slack token",
             "sk_live, _0123456789abcdefghij, Stripe",
             "npm, _0123456789abcdefghijABCDEFGHIJ012345, npm token",
+            "SG., 0123456789a-cdefghijAB.bC4eF7hJ0kM3nP6qR9tU2wX5yA8cD1fG4iL7oQ0rS_T, SendGrid API key",
+            "pypi-, AgEIcHlwaS5vcmcaB3dE6gH9jK2mN5pQ8sT1vW4yZ7cD0fG3iL6oP9rS2tU5xA8bC1dE4fG7hJ0kM3nP6qR9tU2wX5yA8bC1dE4, PyPI API token",
+            "dop_v1_, 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef, DigitalOcean access token",
+            "dckr_pat_, aB3dE6gH9jK2mN5pQ8sT1vW4yZ7, Docker Hub personal access token",
+            "https://hooks.slack.com/services/, T03A1B2C3/B04D5E6F7/aB3dE6gH9jK2mN5pQ8sT1vW5, Slack incoming webhook",
+            "hf_, aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cD0fG3h, Hugging Face access token",
             "sk-ant, -api03-0123456789abcdefghij, AI provider key"
     })
     void providerTokensAreErrors(String prefix, String rest, String label) throws Exception {
@@ -777,9 +888,31 @@ class HardcodedSecretValidatorTest {
 
     @Test
     void textThatOnlyLooksLikeATokenPasses() throws Exception {
-        write(root, "docs.yml", "a: AKIAIOSFODNN7" + "EXAMPLE\nb: ASIAPACIFICSOUTHEAST\nc: xoxb-xxxxxxxxxxxxxxxxxxxxxxxx\n");
+        write(root, "docs.yml", "a: AKIAIOSFODNN7" + "EXAMPLE\nb: ASIAPACIFICSOUTHEAST\nc: xoxb-xxxxxxxxxxxxxxxxxxxxxxxx\n"
+                + "d: SG.your-key\ne: pypi-AgEIcHlwaS5vcmc...\nf: dop_v1_deadbeef\n"
+                + "g: dckr_pat_xxx\nh: https://hooks.slack.com/services/T123/B456/short\ni: hf_xxx\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void providerTokensWithInvalidCharactersAreNotErrors() throws Exception {
+        String sendGrid = "SG." + "0123456789abcdefghijA" + "!" + "."
+                + "bC4eF7hJ0kM3nP6qR9tU2wX5yA8cD1fG4iL7oQ0rS3T";
+        String pypiPayload = "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cD0fG3iL6oP9rS2tU5xA8bC1dE4fG7hJ0kM3nP6qR9tU2wX5yA8bC1dE4";
+        String pypi = "pypi-AgEIcHlwaS5vcmc" + pypiPayload.substring(0, 40) + "!"
+                + pypiPayload.substring(40);
+        String digitalOcean = "dop_v1_" + "0123456789abcdef".repeat(3) + "0123456789abcde" + "g";
+        String dockerHub = "dckr_pat_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ".substring(0, 26) + "!";
+        String slack = "https://hooks.slack.com/services/T03A1B2C3/B04D5E6F7/"
+                + "aB3dE6gH9jK2mN5pQ8sT1v" + "!";
+        String huggingFace = "hf_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cD0fG" + "!";
+
+        write(root, "docs.yml", "a: " + sendGrid + "\nb: " + pypi + "\nc: " + digitalOcean + "\n"
+                + "d: " + dockerHub + "\ne: " + slack + "\nf: " + huggingFace + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId())
+                .doesNotContain("HM-SEC-001");
     }
 
     @ParameterizedTest

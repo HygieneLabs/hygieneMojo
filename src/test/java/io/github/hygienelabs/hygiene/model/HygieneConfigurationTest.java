@@ -17,6 +17,9 @@ class HygieneConfigurationTest {
         HygieneConfiguration cfg = new HygieneConfiguration();
 
         assertThat(cfg.getTodoThreshold()).isEqualTo(20);
+        assertThat(cfg.getSuppressWarningsLimit()).isNull();
+        assertThat(cfg.getNoSonarLimit()).isNull();
+        assertThat(cfg.getDisabledTestsLimit()).isNull();
         assertThat(cfg.isValidateCommits()).isFalse();
         assertThat(cfg.getCommitCheckCount()).isEqualTo(20);
         assertThat(cfg.getAllowedCommitTypes()).isEmpty();
@@ -61,6 +64,22 @@ class HygieneConfigurationTest {
         assertThatThrownBy(() -> cfg.setCommitCheckCount(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cfg.setEntropyThreshold(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cfg.setEntropyThreshold(Double.NaN)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void sourceSuppressionLimitsAcceptZeroAndRejectNegativeValues() {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setSuppressWarningsLimit(0);
+        cfg.setNoSonarLimit(4);
+        cfg.setDisabledTestsLimit(2);
+
+        assertThat(cfg.getSuppressWarningsLimit()).isZero();
+        assertThat(cfg.getNoSonarLimit()).isEqualTo(4);
+        assertThat(cfg.getDisabledTestsLimit()).isEqualTo(2);
+
+        assertThatThrownBy(() -> cfg.setSuppressWarningsLimit(-1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> cfg.setNoSonarLimit(-1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> cfg.setDisabledTestsLimit(-1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

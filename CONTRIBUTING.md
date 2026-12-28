@@ -138,7 +138,7 @@ Only use made-up values. If the test says that the plugin does something else th
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
 - You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
-- `./mvnw verify` must pass. It also fails on compiler warnings and when line coverage drops below 90%.
+- `./mvnw verify` must pass. It also fails on compiler warnings and when line coverage drops below 95% or branch coverage drops below 88%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...). Leave out lines that promote a tool, such as "Made by X", in the description too.
 - For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
 - Only comment where the reason isn't obvious from the code.

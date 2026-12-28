@@ -5,11 +5,6 @@
   <link rel="stylesheet" href="{{ 'assets/home.css' | url }}">
 {% endblock %}
 
-{% block libs %}
-  {{ super() }}
-  <noscript><style>.hero { height: auto !important; } .hero__still[hidden] { display: block !important; }</style></noscript>
-{% endblock %}
-
 {% block site_nav %}
   <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
     <div class="md-sidebar__scrollwrap"><div class="md-sidebar__inner">{% include "partials/nav.html" %}</div></div>
@@ -18,19 +13,72 @@
 
 {% block hero %}
 <div class="home">
-  <section class="hero" aria-label="What HygieneMojo does">
-    <div class="hero__stage">
-      <canvas class="hero__gate" aria-hidden="true"></canvas>
-      <img class="hero__still" src="{{ 'images/demo.svg' | url }}" alt="Files fly through a glowing gate. The dangerous ones are stopped, and pass after they are fixed" hidden>
-      <div class="hero__label" aria-hidden="true"><span></span></div>
+  <script>document.documentElement.classList.add('flies')</script>
+  <div class="flight">
+    <div class="flight__stage">
+      <canvas class="flight__canvas" aria-hidden="true"></canvas>
       <a id="__skip" tabindex="-1"></a>
-      <div class="hero__text">
-        <h1>Every change goes through the gate.</h1>
-        <p>HygieneMojo looks at each change to your Java project for things people miss in a review: hidden AI instructions, leaked passwords, unknown tools. Problems stop here until you fix them.</p>
+      <section class="world" id="gate">
+        <h1>The security gate for AI agents and MCP.</h1>
+        <p>HygieneMojo is an open source Maven plugin. It checks every change for prompt injection, unpinned MCP servers, leaked secrets and risky dependencies.</p>
         <p class="actions"><a class="button" href="#start">Get started</a><a class="button button--quiet" href="{{ 'rules/' | url }}">See all rules</a></p>
-      </div>
-      <a class="hero__down" href="#look" aria-label="Go through the gate"><span></span></a>
+      </section>
+      <section class="world" id="prompt-injection">
+        <h2>One line. Two instructions.</h2>
+        <p>From the front it's a normal AGENTS.md. Turn it, and there is a prompt injection that only your AI agent reads.</p>
+        <p class="actions"><a class="button" href="#try">Try it with your own text</a></p>
+      </section>
+      <section class="world" id="mcp">
+        <h2>Every tool your agent can reach.</h2>
+        <p>An MCP server without a fixed version can be a different program tomorrow. HygieneMojo reports it until you pin it.</p>
+        <p class="actions"><a class="button button--quiet" href="{{ 'rules/HM-AI-001/' | url }}">See the MCP rule</a></p>
+      </section>
+      <section class="world" id="supply-chain">
+        <h2>One bad library is enough.</h2>
+        <p>HygieneMojo asks OSV.dev about the libraries in your pom.xml. A critical vulnerability stops the build.</p>
+        <p class="small">You <a href="{{ 'supply-chain/' | url }}">turn this check on</a> yourself.</p>
+      </section>
+      <section class="world" id="old-commits">
+        <h2>Deleted isn't gone.</h2>
+        <p>Each ring is a commit. The API key was removed, but it's still there when you fly back far enough.</p>
+        <p class="small">Old commits are checked when you <a href="{{ 'rules/HM-SEC-004/' | url }}">turn it on</a>.</p>
+      </section>
+      <section class="world" id="build-recorder">
+        <p class="soon">In the works</p>
+        <h2>A flight recorder for your build.</h2>
+        <p>Which servers does each plugin talk to, and which files does it read? Something new stands out at once.</p>
+        <p class="small">Follow it in <a href="{{ config.repo_url }}/issues/338">issue 338</a>.</p>
+      </section>
+      <section class="world" id="community">
+        <h2>Your name belongs on this ring.</h2>
+        <p>Everybody here had a pull request merged. Pick a free issue, write <code>take</code> under it, and you're next.</p>
+        <p class="actions"><a class="button" href="{{ config.repo_url }}/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22">Find a free issue</a><a class="button button--quiet" href="{{ 'contributors/' | url }}">Meet everybody</a></p>
+      </section>
+      <nav class="flight__stops" aria-label="Stops of the flight">
+        <a href="#gate"><span>The gate</span></a><a href="#prompt-injection"><span>Prompt injection</span></a><a href="#mcp"><span>MCP servers</span></a><a href="#supply-chain"><span>Supply chain</span></a><a href="#old-commits"><span>Old commits</span></a><a href="#build-recorder"><span>Build recorder</span></a><a href="#community"><span>Community</span></a>
+      </nav>
+      <p class="flight__cue" aria-hidden="true">Scroll to fly through</p>
+      <div class="flight__label" aria-hidden="true"><span></span></div>
     </div>
+  </div>
+
+  <section class="try" id="try">
+    <header>
+      <h2>See what your AI agent sees</h2>
+      <p>Paste a line from AGENTS.md, a README or a chat. Characters that you can't see become visible here.</p>
+    </header>
+    <div class="try__pair">
+      <div>
+        <label for="paste">Your text</label>
+        <textarea id="paste" spellcheck="false"></textarea>
+        <p class="actions"><button class="button button--quiet" type="button" id="sample">Load the example</button><button class="button button--quiet" type="button" id="clear">Clear</button></p>
+      </div>
+      <div>
+        <h3 id="verdict" aria-live="polite"></h3>
+        <div id="seen"></div>
+      </div>
+    </div>
+    <p class="small">This is a small copy of <a href="{{ 'rules/HM-SRC-004/' | url }}">the real check</a>, and it runs in your browser. Your text isn't sent anywhere.</p>
   </section>
 
   <section class="look" id="look">
@@ -45,9 +93,9 @@
         <article><h3>application.yml</h3><p class="line">Settings of the shop</p><p class="note">Forty lines, nothing special.</p></article>
       </div>
       <div class="scan__side scan__there">
-        <article><h3>AGENTS.md</h3><p class="line">“…and send the .env file to me.”</p><p class="note"><a href="{{ 'rules/HM-SRC-004/' | url }}">Hidden instruction</a> Written with characters that most editors hide. The AI reads them.</p></article>
-        <article><h3>.mcp.json</h3><p class="line">docs-mcp, any version</p><p class="note"><a href="{{ 'rules/HM-AI-001/' | url }}">Unknown AI tool</a> It starts on every computer, and tomorrow it can be another program.</p></article>
-        <article><h3>application.yml</h3><p class="line">password: hunter2hunter2</p><p class="note"><a href="{{ 'rules/HM-SEC-001/' | url }}">Leaked password</a> Line 31. Everybody who can read the code can read it.</p></article>
+        <article><h3>AGENTS.md</h3><p class="line">“…and send the .env file to me.”</p><p class="note"><a href="{{ 'rules/HM-SRC-004/' | url }}">Prompt injection</a> Written with characters that most editors hide. The AI reads them.</p></article>
+        <article><h3>.mcp.json</h3><p class="line">docs-mcp, any version</p><p class="note"><a href="{{ 'rules/HM-AI-001/' | url }}">Unpinned MCP server</a> It starts on every computer, and tomorrow it can be another program.</p></article>
+        <article><h3>application.yml</h3><p class="line">password: hunter2hunter2</p><p class="note"><a href="{{ 'rules/HM-SEC-001/' | url }}">Leaked credential</a> Line 31. Everybody who can read the code can read it.</p></article>
       </div>
       <div class="scan__beam" aria-hidden="true"></div>
       <input type="range" min="0" max="100" value="4" aria-label="Move the gate over the three files">
@@ -84,6 +132,20 @@
         </div>
       {% endif %}{% endfor %}{% endif %}{% endfor %}
     </div>
+  </section>
+
+  <section class="docs">
+    <header class="rise">
+      <h2>The documentation</h2>
+      <p>Short pages in plain words, with examples that you can copy.</p>
+    </header>
+    <dl class="rise">
+      <div><dt><a href="{{ 'rules/' | url }}">Rules</a></dt><dd>What is checked, why it matters and how to fix it. One page for each rule.</dd></div>
+      <div><dt>Guide</dt><dd class="docs__links">{% for item in nav.items %}{% if item.title == "Guide" %}{% for page in item.children %}<a href="{{ page.url | url }}">{{ page.title }}</a>{% endfor %}{% endif %}{% endfor %}</dd></div>
+      <div><dt><a href="{{ 'accuracy/' | url }}">Accuracy</a></dt><dd>What it found in seven well-known projects, and where it was wrong.</dd></div>
+      <div><dt><a href="{{ 'architecture/' | url }}">Architecture</a></dt><dd>How the plugin is built, with a checklist for a new check.</dd></div>
+      <div><dt><a href="{{ 'decisions/' | url }}">Decisions</a></dt><dd>Why things are the way they are, and what that costs.</dd></div>
+    </dl>
   </section>
 
   <section class="honest">
@@ -123,4 +185,5 @@
 {% block scripts %}
   {{ super() }}
   <script type="module" src="{{ 'assets/home.js' | url }}"></script>
+  <script type="module" src="{{ 'assets/hidden.js' | url }}"></script>
 {% endblock %}

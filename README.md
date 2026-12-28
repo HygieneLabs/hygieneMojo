@@ -20,7 +20,7 @@ HygieneMojo is an open-source Maven plugin that statically analyzes the reposito
 
 **[Website](https://hygienelabs.github.io/hygieneMojo/)** · [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
 
-[![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](docs/images/demo.svg)](https://hygienelabs.github.io/hygieneMojo/)
+[![Files fly through a glowing gate. Three of them are stopped: a prompt injection, an API key in .mcp.json and an MCP server without a fixed version. After the fix, they pass](docs/images/demo.svg)](https://hygienelabs.github.io/hygieneMojo/)
 
 ## Features
 
@@ -90,7 +90,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Hidden characters | `HM-SRC-004` | prompt injection and Trojan Source | on |
 | Secrets and sensitive files | `HM-SEC-001` to `003` | passwords, API keys, tokens, private keys, `.env` files | on |
 | Dependencies and plugins | `HM-DEP-001` to `005` | SNAPSHOTs, version ranges, duplicates, wrong test scope, unpinned plugins | on |
-| Repository and build | `HM-GOV-001` to `003`, `HM-BLD-*`, `HM-SRC-001` | missing README, LICENSE or `.gitignore` patterns, large files, Java version mismatch, merge conflicts | on |
+| Repository and build | `HM-GOV-001` to `003`, `HM-GOV-006`, `HM-BLD-*`, `HM-SRC-001` | missing README, LICENSE or `.gitignore` patterns, a README that shows an old version, large files, Java version mismatch, merge conflicts | on |
 | Secrets in the history | `HM-SEC-004` | secrets that a later commit removed | `scanCommitHistory` |
 | Vulnerabilities | `HM-VLN-*` | known vulnerabilities and malicious packages | `checkVulnerabilities` |
 | Licenses | `HM-LIC-*` | denied, unknown or missing licenses | `validateLicenses` |

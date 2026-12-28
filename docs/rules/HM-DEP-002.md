@@ -2,7 +2,7 @@
 
 **Severity:** ERROR / WARNING · **Default:** on · **Validator:** `DependencyVersionPinningValidator`
 
-A dependency or plugin has a version range such as `[1.0,2.0)`, or the version `LATEST` or `RELEASE`. For a managed dependency that nothing uses, it is a WARNING.
+A dependency, a plugin or a dependency of a plugin has a version range such as `[1.0,2.0)`, or the version `LATEST` or `RELEASE`. For a managed dependency or a plugin in plugin management that nothing uses, it is a WARNING.
 
 ## Why it matters
 

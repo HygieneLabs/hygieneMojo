@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +62,47 @@ class OsvClientTest {
                 .containsOnlyKeys(LOG4J, other)
                 .containsEntry(LOG4J, List.of(new OsvClient.Vuln("GHSA-1", "CVE-2022-1", "bad", "CRITICAL")));
         assertThat(osv.lookups).containsExactly("GHSA-1");
+    }
+
+    @Test
+    void resolvesOneAdvisorySeparatelyForEachPackageAndVersion() throws Exception {
+        osv.batchResponses.add("""
+                {"results":[{"vulns":[{"id":"GHSA-test"}]},{"vulns":[{"id":"GHSA-test"}]},
+                            {"vulns":[{"id":"GHSA-test"}]}]}
+                """);
+        osv.vulns.put("GHSA-test", """
+                {"affected":[
+                   {"package":{"ecosystem":"Maven","name":"a:b"},"ranges":[
+                     {"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"2.12.2"}]},
+                     {"type":"ECOSYSTEM","events":[{"introduced":"2.13"},{"fixed":"2.15.0"}]}
+                   ]},
+                   {"package":{"ecosystem":"Maven","name":"a:c"},"ranges":[
+                     {"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"3.5"}]}
+                   ]}
+                ]}
+                """);
+        OsvClient.Package older = new OsvClient.Package("a:b", "2.11.0");
+        OsvClient.Package newer = new OsvClient.Package("a:b", "2.14.1");
+        OsvClient.Package other = new OsvClient.Package("a:c", "3.1");
+        var found = client().query(List.of(older, newer, other));
+
+        assertThat(found.get(older)).extracting(OsvClient.Vuln::fixedVersion).containsExactly("2.12.2");
+        assertThat(found.get(newer)).extracting(OsvClient.Vuln::fixedVersion).containsExactly("2.15.0");
+        assertThat(found.get(other)).extracting(OsvClient.Vuln::fixedVersion).containsExactly("3.5");
+        assertThat(osv.batchBodies).hasSize(1);
+        assertThat(osv.lookups).containsExactly("GHSA-test");
+    }
+
+    @Test
+    void canReadAnEarlierPluginVersionsReactorCache() throws Exception {
+        var answers = new ConcurrentHashMap<String, CompletableFuture<List<String[]>>>();
+        String baseUrl = "https://example.invalid";
+        answers.put(baseUrl + " " + TEXT.name() + ":" + TEXT.version(),
+                CompletableFuture.completedFuture(List.<String[]>of(
+                        new String[]{"GHSA-test", null, "bad", "HIGH"})));
+        assertThat(OsvAnswers.get(answers, baseUrl, List.of(TEXT),
+                packages -> { throw new AssertionError("cached advisory should not be fetched again"); }))
+                .containsEntry(TEXT, List.of(new OsvClient.Vuln("GHSA-test", null, "bad", "HIGH")));
     }
 
     @Test

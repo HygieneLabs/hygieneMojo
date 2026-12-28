@@ -307,7 +307,9 @@ jobs:
         run: python3 .github/scripts/accuracy.py check
 
       - name: Website
-        run: '"$RUNNER_TEMP/tools/bin/zensical" build --strict'
+        run: |
+          python3 .github/scripts/architecture.py
+          "$RUNNER_TEMP/tools/bin/zensical" build --strict
 
       # only between our own pages, links.yml looks at other websites once a week
       - name: Links

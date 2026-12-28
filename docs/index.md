@@ -8,7 +8,7 @@ template: home.html
 
 HygieneMojo is an open-source Maven plugin that checks the repository itself: the settings of AI agents, dependencies, secrets, commits and migrations. Compilers, linters and most scanners don't look at these.
 
-![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](images/demo.svg)
+![Files fly through a glowing gate. Three of them are stopped: a prompt injection, an API key in .mcp.json and an MCP server without a fixed version. After the fix, they pass](images/demo.svg)
 
 </div>
 

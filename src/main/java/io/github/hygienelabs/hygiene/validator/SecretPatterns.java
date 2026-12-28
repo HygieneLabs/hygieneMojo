@@ -22,6 +22,18 @@ final class SecretPatterns {
             new Token("Slack token", List.of("xox"), "(?<![A-Za-z0-9])xox[abeoprs]-[A-Za-z0-9-]{20,}"),
             new Token("Stripe live key", List.of("k_live_"), "(?<![A-Za-z0-9])[rs]k_live_[A-Za-z0-9]{20,}"),
             new Token("npm token", List.of("npm_"), "(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}"),
+            new Token("SendGrid API key", List.of("SG."),
+                    "(?<![A-Za-z0-9])SG\\.[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])"),
+            new Token("PyPI API token", List.of("pypi-AgEIcHlwaS5vcmc"),
+                    "(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{70,}(?![A-Za-z0-9_-])"),
+            new Token("DigitalOcean access token", List.of("dop_v1_"),
+                    "(?<![A-Za-z0-9])dop_v1_[A-Fa-f0-9]{64}(?![A-Fa-f0-9])"),
+            new Token("Docker Hub personal access token", List.of("dckr_pat_"),
+                    "(?<![A-Za-z0-9])dckr_pat_[A-Za-z0-9_-]{27,}(?![A-Za-z0-9_-])"),
+            new Token("Slack incoming webhook", List.of("https://hooks.slack.com/services/"),
+                    "(?<![A-Za-z0-9])https://hooks\\.slack\\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{24}(?![A-Za-z0-9])"),
+            new Token("Hugging Face access token", List.of("hf_"),
+                    "(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])"),
             new Token("AI provider key", List.of("sk-ant-", "sk-proj-", "sk-svcacct-"),
                     "(?<![A-Za-z0-9])sk-(?:ant|proj|svcacct)-[A-Za-z0-9_-]{20,}"),
             new Token("Bearer token literal", List.of("Bearer", "bearer", "BEARER"),
@@ -93,17 +105,28 @@ final class SecretPatterns {
             ".sh", ".bash", ".zsh", ".ps1", ".kt", ".kts", ".groovy", ".gradle");
     private static final Pattern COMPOSE_FILE = Pattern.compile("(docker-)?compose([.-][^/]*)?\\.ya?ml");
 
-    private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
+    // possessive, like the other repeated groups below: a long value must not use up the stack
+    private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)++");
     // "Password is required", or a text in a script that is not latin
     private static final Pattern PROSE = Pattern.compile("\\p{L}+[,.:;!?]?\\s.*|.*[\\p{L}&&[^\\x{0}-\\x{24F}]].*");
     // the label of an input field in any language: password: 'Repeat', "proxy-password": "Proxy-Passwort".
-    // a random value has capitals inside its words too. possessive, a long value must not use up the stack
+    // a random value has capitals inside its words too
     private static final Pattern LABEL = Pattern.compile(
             "(?=.*\\p{Ll})\\p{Lu}+\\p{Ll}*([/-]\\p{Lu}*\\p{Ll}*)*+[.:!?]*");
     // the tokens of a parser have names such as "string.escape", one that gives access has digits
-    private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*");
+    private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*+");
+    // the key of a key and value pair is the name of a setting: password, db.password, client_secret
+    private static final Pattern SETTING_KEY = Pattern.compile("[A-Za-z][\\w.-]*");
+    private static final Pattern LETTERS_ONLY = Pattern.compile("[A-Za-z._-]+");
+    // the calls that take exactly one key and one value, addEnv and withEnv too
+    private static final Pattern PAIR_CALL = Pattern.compile(
+            "\\b(?:put|putIfAbsent|setProperty|Map\\.entry|add|set|header|\\w*[eE]nv)\\s*\\($");
+    // in Map.of the first, third, fifth argument is a key, so an even number of arguments comes before it
+    private static final String ARGUMENT = "(?:\"(?:\\\\.|[^\"\\\\])*+\"|[^\"'(),]|\\([^\"'()]*+\\))++";
+    private static final Pattern MAP_OF = Pattern.compile(
+            "\\bMap\\.of\\s*\\((?:" + ARGUMENT + "," + ARGUMENT + ",)*+$");
     // a version in package.json or a lockfile: "parse-passwd": "^1.0.0"
-    private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)+([-+][\\w.]*)?");
+    private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)++([-+][\\w.]*)?");
     private static final Pattern EXPRESSION_TAIL = Pattern.compile("[^\\w.-].*$");
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
@@ -115,9 +138,21 @@ final class SecretPatterns {
     // how much of the code in front of a literal is looked at. bundled scripts have lines of 700,000 characters
     private static final int MAX_BEFORE = 100;
 
+    // @Value("${db.password:x}"), the part after the colon is used when the setting is missing
+    private static final Pattern SPRING_DEFAULT = Pattern.compile("\\$\\{([^}:]+):([^}]*)}");
+
     // scheme://user:password@host, the user can be empty: redis://:password@host. a / ends the host,
     // so http://localhost:8080/@scope/name has no password
     private static final Pattern URL_PASSWORD = Pattern.compile("://[^\\s/?#:@\"']*+:([^\\s/?#@\"']++)@(?!sha\\d+:)");
+
+    // a password on the command line: mysql --password x. --password "$DB_PASSWORD", %DB_PASSWORD% in a
+    // batch file and --password-stdin are fine
+    private static final Pattern OPTION_PASSWORD = Pattern.compile(
+            "(?i)(?:^|\\s)--?(?:password|passwd)\\s+(['\"]?)((?![-<`$%!])[^\\s'\"]{6,})\\1(?=\\s|$)");
+    // curl -u user:x. only after curl, docker run -u app:group names a group
+    private static final Pattern CURL_USER = Pattern.compile(
+            "\\bcurl\\b.*?\\s(?:-u|--user)\\s+(['\"]?)[^\\s:'\"$%!]+:((?![<`$%!])[^\\s'\"]{6,})\\1(?=\\s|$)");
+    private static final String COMMAND_LINE = "password on the command line";
 
     private record Token(String label, List<String> hints, Pattern pattern) {
 
@@ -177,7 +212,14 @@ final class SecretPatterns {
     // path is relative to the project, with / between folders
     static String match(String path, String line, String nextLine, boolean inTextBlock) {
         String fileName = ValidatorFileUtils.fileName(path);
-        if (isComment(fileName, line.trim()) || ANT_REPLACE.matcher(line).find()) return null;
+        if (ANT_REPLACE.matcher(line).find()) return null;
+        // a token in a comment is as public as any other, but a password assignment
+        // in a comment is mostly an explanation, so only known providers are searched.
+        // "Bearer" is no provider, and in a comment it's mostly a part of a sentence
+        if (isComment(fileName, line.trim())) {
+            String token = matchToken(line);
+            return "Bearer token literal".equals(token) ? null : token;
+        }
         if (isMakefile(fileName) && MAKE_RULE.matcher(line).matches()) return null;
         boolean batch = ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS);
         if (batch && BATCH_PROMPT.matcher(line.trim()).lookingAt()) return null;
@@ -222,7 +264,22 @@ final class SecretPatterns {
                 if (isQuotedSecret(templates, c, quoted.group(3))) return c.label();
             }
         }
-        return matchUrlPassword(templates, line);
+        String url = matchUrlPassword(templates, line);
+        return url != null ? url : matchCommandLine(templates, line);
+    }
+
+    private static String matchCommandLine(boolean templates, String line) {
+        Credential password = CREDENTIALS.get(0);
+        for (Pattern option : List.of(OPTION_PASSWORD, CURL_USER)) {
+            Matcher matcher = option.matcher(line);
+            while (matcher.find()) {
+                String value = matcher.group(2);
+                // --password PASSWORD in a help text, curl -u user:password, docker run -u app:appgroup after curl
+                if (!isPlaceholder(value) && !WORDS.matcher(value).matches()
+                        && !madeAtRunTime(templates, password, value)) return COMMAND_LINE;
+            }
+        }
+        return null;
     }
 
     private static String matchUrlPassword(boolean templates, String text) {
@@ -257,7 +314,10 @@ final class SecretPatterns {
     private static String matchCode(String fileName, boolean templates, String line, boolean inTextBlock) {
         if (inTextBlock) return matchInsideLiteral(templates, line);
 
-        for (Literal literal : literals(line)) {
+        List<Literal> literals = literals(line);
+        String pair = matchKeyAndValue(templates, literals);
+        if (pair != null) return pair;
+        for (Literal literal : literals) {
             boolean assigned = literal.before().endsWith("=") || literal.before().endsWith(":");
             // the only argument of the call, setPassword("x", y) or getProperty("password", "") is something else
             boolean argument = literal.before().endsWith("(") && literal.next() == ')';
@@ -276,8 +336,48 @@ final class SecretPatterns {
                     return c.label();
                 }
             }
-            String match = matchInsideLiteral(templates, literal.content());
+            String match = matchSpringDefault(templates, literal.content());
+            if (match == null) match = matchInsideLiteral(templates, literal.content());
             if (match != null) return match;
+        }
+        return null;
+    }
+
+    // a key and its value as two arguments: Map.of("password", "x"), props.put("password", "x").
+    // in other calls the two only happen to be next to each other: getProperty("password", ""),
+    // getSsl(null, "password", "classpath:test.jks") or Set.of("password", "token")
+    private static String matchKeyAndValue(boolean templates, List<Literal> literals) {
+        for (int i = 0; i + 1 < literals.size(); i++) {
+            Literal key = literals.get(i);
+            Literal value = literals.get(i + 1);
+            boolean pairCall = value.next() == ')' && PAIR_CALL.matcher(key.before()).find();
+            boolean mapOf = (value.next() == ')' || value.next() == ',') && MAP_OF.matcher(key.before()).find();
+            if (!(pairCall || mapOf) || key.next() != ',' || !value.before().endsWith(",")
+                    || !SETTING_KEY.matcher(key.content()).matches()) {
+                continue;
+            }
+            String pair = "\"" + key.content() + "\": \"" + value.content() + "\"";
+            for (Credential c : CREDENTIALS) {
+                Matcher matcher = c.quotedKey().matcher(pair);
+                if (matcher.find() && !LETTERS_ONLY.matcher(matcher.group(3)).matches()
+                        && isQuotedSecret(templates, c, matcher.group(3))) {
+                    return c.label();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String matchSpringDefault(boolean templates, String content) {
+        Matcher matcher = SPRING_DEFAULT.matcher(content);
+        while (matcher.find()) {
+            String value = matcher.group(2);
+            // in a shell command ${NAME:?text} and ${NAME:+x} have no default
+            if (value.startsWith("?") || value.startsWith("+")
+                    || looksLikeName(value) || PROSE.matcher(value).matches()) continue;
+            String match = matchAssignment(templates, matcher.group(1) + "=" + value);
+            // ${auth.token:Authorization} is the name of a header
+            if (match != null && !(match.equals(TOKEN_ASSIGNMENT) && WORDS.matcher(value).matches())) return match;
         }
         return null;
     }

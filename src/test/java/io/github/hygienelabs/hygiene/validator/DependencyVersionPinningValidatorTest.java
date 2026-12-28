@@ -2,7 +2,10 @@ package io.github.hygienelabs.hygiene.validator;
 
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
+import org.apache.maven.model.Build;
 import org.apache.maven.model.Dependency;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginManagement;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -133,5 +136,46 @@ class DependencyVersionPinningValidatorTest {
         assertThat(run(dependency("com.h2database", "h2", "2.3.232")))
                 .singleElement()
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
+
+    @Test
+    void versionRangeInPluginDependencyIsError() {
+        MavenProject project = project(root);
+        Build build = new Build();
+        build.addPlugin(pluginWithDependency(dependency("com.example", "lib", "[1.0,2.0)")));
+        project.getModel().setBuild(build);
+        assertThat(validator.validate(context(project))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-002");
+            assertThat(f.message()).contains("Version range");
+        });
+    }
+
+    @Test
+    void unusedPluginManagementEntryIsWarning() {
+        MavenProject project = project(root);
+        Build build = new Build();
+        PluginManagement management = new PluginManagement();
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("org.apache.maven.plugins");
+        plugin.setArtifactId("maven-surefire-plugin");
+        plugin.setVersion("[3.0,4.0)");
+        management.addPlugin(plugin);
+        build.setPluginManagement(management);
+        project.getModel().setBuild(build);
+        assertThat(validator.validate(context(project))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-002");
+            assertThat(f.message()).contains("Version range");
+        });
+    }
+
+    private static Plugin pluginWithDependency(Dependency dependency) {
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("org.apache.maven.plugins");
+        plugin.setArtifactId("maven-surefire-plugin");
+        plugin.setVersion("3.2.5");
+        plugin.addDependency(dependency);
+        return plugin;
     }
 }

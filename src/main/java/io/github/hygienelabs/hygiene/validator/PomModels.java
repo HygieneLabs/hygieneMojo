@@ -4,6 +4,7 @@ import org.apache.maven.model.Model;
 import org.apache.maven.project.MavenProject;
 
 import java.util.Objects;
+import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,10 +23,15 @@ final class PomModels {
 
     // the raw model still has ${...} in it. unknown properties are left as they are
     static String interpolate(MavenProject project, String value) {
+        return interpolate(project, new Properties(), value);
+    }
+
+    // the properties of a profile override the ones of the project
+    static String interpolate(MavenProject project, Properties overrides, String value) {
         // a property can refer to another one, or in a broken pom to itself
         for (int i = 0; i < 5 && value != null && value.contains("${"); i++) {
-            value = PROPERTY.matcher(value).replaceAll(m ->
-                    Matcher.quoteReplacement(Objects.requireNonNullElse(property(project, m.group(1)), m.group())));
+            value = PROPERTY.matcher(value).replaceAll(m -> Matcher.quoteReplacement(Objects.requireNonNullElse(
+                    overrides.getProperty(m.group(1), property(project, m.group(1))), m.group())));
         }
         return value;
     }

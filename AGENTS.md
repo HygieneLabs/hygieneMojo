@@ -33,7 +33,7 @@ On Windows, use `mvnw.cmd`.
 - A validator returns findings. It doesn't log, change anything or decide whether the build fails.
 - Never put the value of a secret into a message, a log or a test. For examples, use made-up values such as `hunter2hunter2`.
 - A change in behaviour needs a test. Look at the test class next to it for the style: JUnit, AssertJ, `@TempDir` and the helpers in `TestProjects`.
-- The compiler fails on warnings, and the coverage of lines has to stay at 90 % or more.
+- The compiler fails on warnings, and the coverage has to stay at 95 % of lines and 88 % of branches or more.
 - Write a comment only where the reason isn't obvious.
 - Change only what the task needs. No reformatting, no renaming on the side.
 

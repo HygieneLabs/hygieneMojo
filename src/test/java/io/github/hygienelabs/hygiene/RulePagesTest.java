@@ -34,7 +34,8 @@ class RulePagesTest {
     private static final Set<String> NOT_RUN = Set.of(
             "HM-BLD-002",                             // a large file
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003", // poms of dependencies in the local repository
-            "HM-VLN-001", "HM-VLN-002");              // an answer of OSV.dev
+            "HM-VLN-001", "HM-VLN-002",               // an answer of OSV.dev
+            "HM-GOV-006");                            // a release tag in git
 
     // `path`, on `main`: and then the content, as a code block or as HTML when it has characters that
     // would be a finding in the page itself
@@ -43,7 +44,7 @@ class RulePagesTest {
             Pattern.MULTILINE | Pattern.DOTALL);
     private static final Pattern COMMIT_MESSAGES = Pattern.compile(
             "^Commit messages:\n\n```text\n(.*?)^```$", Pattern.MULTILINE | Pattern.DOTALL);
-    private static final Pattern SETTING = Pattern.compile("turn it on with `-Dhygiene\\.(\\w+)=true`");
+    private static final Pattern SETTING = Pattern.compile("turn it on with `-Dhygiene\\.(\\w+)=([^`]+)`");
     private static final Pattern CHARACTER = Pattern.compile("&#x([0-9A-F]+);");
 
     private static final int ON_MAIN = 0;
@@ -124,7 +125,15 @@ class RulePagesTest {
         MavenProject project = project();
         HygieneMojo mojo = TestMojo.create(project, root);
         TestMojo.set(mojo, "failOnError", false);
-        for (Matcher setting = SETTING.matcher(page); setting.find(); ) TestMojo.set(mojo, setting.group(1), true);
+        for (Matcher setting = SETTING.matcher(page); setting.find(); ) {
+            String configured = setting.group(2);
+            Object value = switch (configured) {
+                case "true" -> Boolean.TRUE;
+                case "false" -> Boolean.FALSE;
+                default -> Integer.valueOf(configured);
+            };
+            TestMojo.set(mojo, setting.group(1), value);
+        }
         mojo.execute();
 
         List<String> severities = new ArrayList<>();

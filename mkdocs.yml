@@ -72,12 +72,14 @@ nav:
           - rules/HM-SRC-002.md
           - rules/HM-SRC-003.md
           - rules/HM-SRC-004.md
+          - rules/HM-SRC-005.md
       - Repository and build:
           - rules/HM-GOV-001.md
           - rules/HM-GOV-002.md
           - rules/HM-GOV-003.md
           - rules/HM-GOV-004.md
           - rules/HM-GOV-005.md
+          - rules/HM-GOV-006.md
           - rules/HM-BLD-001.md
           - rules/HM-BLD-002.md
           - rules/HM-SCM-001.md
@@ -93,6 +95,7 @@ nav:
       - Custom rules: custom-rules.md
   - Accuracy: accuracy.md
   - Contributors: contributors.md
+  - Architecture: architecture.md
   - Decisions:
       - decisions/index.md
       - decisions/0001-no-runtime-dependencies.md

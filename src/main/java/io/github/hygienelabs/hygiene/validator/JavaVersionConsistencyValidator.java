@@ -50,66 +50,39 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
             return List.copyOf(findings);
         }
 
-        if (source != null && target != null && !source.value().equals(target.value())) {
-            findings.add(Finding.of(
-                    Severity.WARNING,
-                    getClass().getSimpleName(),
-                    "Java version mismatch: " + source.description()
-                            + " but " + target.description()
-                            + " — these must match to produce consistent bytecode.",
-                    RULE_ID, PomLocations.pom(context)
-            ));
-        }
-
-        if (java != null) {
-            if (source != null && !java.equals(source.value())) {
+        CompilerVersion javaVersion = java == null ? null : new CompilerVersion(PROP_JAVA, java);
+        List<VersionPair> pairs = List.of(
+                new VersionPair(source, target,
+                        " — these must match to produce consistent bytecode."),
+                new VersionPair(javaVersion, source,
+                        " — align these to avoid unexpected bytecode version."),
+                new VersionPair(javaVersion, target,
+                        " — align these to avoid unexpected bytecode version."),
+                new VersionPair(release, source,
+                        " — when using 'release', source and target are redundant."
+                                + " Remove them or align values."),
+                new VersionPair(release, target,
+                        " — when using 'release', source and target are redundant."
+                                + " Remove them or align values.")
+        );
+        for (VersionPair pair : pairs) {
+            if (pair.first() != null && pair.second() != null
+                    && !pair.first().value().equals(pair.second().value())) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        "Java version mismatch: java.version=" + java
-                                + " but " + source.description()
-                                + " — align these to avoid unexpected bytecode version.",
-                    RULE_ID, PomLocations.pom(context)
-                ));
-            }
-            if (target != null && !java.equals(target.value())) {
-                findings.add(Finding.of(
-                        Severity.WARNING,
-                        getClass().getSimpleName(),
-                        "Java version mismatch: java.version=" + java
-                                + " but " + target.description()
-                                + " — align these to avoid unexpected bytecode version.",
-                    RULE_ID, PomLocations.pom(context)
-                ));
-            }
-        }
-
-        if (release != null) {
-            if (source != null && !release.value().equals(source.value())) {
-                findings.add(Finding.of(
-                        Severity.WARNING,
-                        getClass().getSimpleName(),
-                        "Java version mismatch: " + release.description()
-                                + " but " + source.description()
-                                + " — when using 'release', source and target are redundant."
-                                + " Remove them or align values.",
-                    RULE_ID, PomLocations.pom(context)
-                ));
-            }
-            if (target != null && !release.value().equals(target.value())) {
-                findings.add(Finding.of(
-                        Severity.WARNING,
-                        getClass().getSimpleName(),
-                        "Java version mismatch: " + release.description()
-                                + " but " + target.description()
-                                + " — when using 'release', source and target are redundant."
-                                + " Remove them or align values.",
-                    RULE_ID, PomLocations.pom(context)
+                        "Java version mismatch: " + pair.first().description()
+                                + " but " + pair.second().description()
+                                + pair.advice(),
+                        RULE_ID, PomLocations.pom(context)
                 ));
             }
         }
 
         return List.copyOf(findings);
+    }
+
+    private record VersionPair(CompilerVersion first, CompilerVersion second, String advice) {
     }
 
     private static CompilerVersion compilerVersion(Xpp3Dom config, Properties props, String name) {

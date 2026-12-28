@@ -2,7 +2,7 @@
 
 **Severity:** ERROR · **Default:** on · **Validator:** `HardcodedSecretValidator`
 
-A password, key or token in a file of the repository: tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers, private keys, and values that are assigned to a name such as `password` or `api_key`. The report has the file and the line, never the value.
+A password, key or token in a file of the repository: tokens of AWS, GitHub, GitLab, SendGrid, PyPI, DigitalOcean, Docker Hub, Slack, Stripe, npm and AI providers including Hugging Face, private keys, and values that are assigned to a name such as `password` or `api_key`. The report has the file and the line, never the value.
 
 ## Why it matters
 
