@@ -16,6 +16,7 @@ The goal does not inspect a Maven project and reads no data from the network. In
 | [`HM-AI-002`](rules/HM-AI-002.md) | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
 | [`HM-AI-003`](rules/HM-AI-003.md) | AgentConfigValidator | WARNING | an AI agent may not run every shell command, or every project MCP server, without asking |
 | [`HM-AI-004`](rules/HM-AI-004.md) | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
+| [`HM-AI-006`](rules/HM-AI-006.md) | MavenCommandValidator | WARNING | Maven commands in AI agent files name profiles and modules that exist |
 | [`HM-SRC-004`](rules/HM-SRC-004.md) | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://arxiv.org/abs/2111.00169)), text disguised as emoji parts, zero-width spaces, also in file names |
 | [`HM-SRC-005`](rules/HM-SRC-005.md) | SourceSuppressionValidator | WARNING | configured limits for `@SuppressWarnings`, `NOSONAR` and `@Disabled` are not exceeded (opt-in) |
 | [`HM-SEC-001`](rules/HM-SEC-001.md) | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, SendGrid, PyPI, DigitalOcean, Docker Hub, Slack, Stripe, npm and AI providers including Hugging Face |
@@ -59,6 +60,7 @@ Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` are part
 | [`HM-AI-002`](rules/HM-AI-002.md) | credential exposure | Credentials in `env`, `headers` or `args` of a server. Use a variable such as `${API_KEY}` |
 | [`HM-AI-003`](rules/HM-AI-003.md) | excessive permissions | `"allow": ["Bash"]` in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project. `"enableAllProjectMcpServers": true` does the same for every MCP server in the repository |
 | [`HM-AI-004`](rules/HM-AI-004.md) | machine-specific configuration | Paths into the home directory of one developer |
+| [`HM-AI-006`](rules/HM-AI-006.md) | outdated commands | `-P` and `-pl` names in Maven commands of agent files that no pom.xml declares. Unknown modules are a WARNING, unknown profiles an INFO |
 
 How often each rule was right in seven well-known projects is in [How accurate the rules are](accuracy.md).
 

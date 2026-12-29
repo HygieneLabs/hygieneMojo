@@ -86,7 +86,7 @@ All checks run before the build result is decided, so one run shows every proble
 
 | Area | Rules | What is reported | Default |
 |------|-------|------------------|---------|
-| AI agents and MCP | `HM-AI-001` to `004` | unpinned MCP servers, credentials, unrestricted shell access, paths of one developer's machine | on |
+| AI agents and MCP | `HM-AI-001` to `004`, `006` | unpinned MCP servers, credentials, unrestricted shell access, paths of one developer's machine | on |
 | Hidden characters | `HM-SRC-004` | prompt injection and Trojan Source | on |
 | Secrets and sensitive files | `HM-SEC-001` to `003` | passwords, API keys, tokens, private keys, `.env` files | on |
 | Dependencies and plugins | `HM-DEP-001` to `005` | SNAPSHOTs, version ranges, duplicates, wrong test scope, unpinned plugins | on |

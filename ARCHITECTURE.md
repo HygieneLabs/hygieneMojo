@@ -282,6 +282,7 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-AI-002` | AgentConfigValidator (credential) | root | MCP configuration | ERROR |
 | `HM-AI-003` | AgentConfigValidator (unrestricted agent) | root | `.claude/settings.json` | WARNING |
 | `HM-AI-004` | AgentConfigValidator (local path) | root | AI agent files | INFO |
+| `HM-AI-006` | MavenCommandValidator (outdated Maven command) | root | AI agent files | WARNING / INFO |
 | `HM-DB-001` | MigrationValidator (edited or deleted, opt-in) | root | filesystem + git | ERROR / INFO |
 | `HM-DB-002` | MigrationValidator (same version, opt-in) | root | filesystem + git | ERROR |
 | `HM-DB-003` | MigrationValidator (lower version, opt-in) | root | filesystem + git | WARNING |
