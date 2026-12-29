@@ -50,8 +50,10 @@ final class MavenCommands {
         return found;
     }
 
-    static void parse(String ls, int i, List<Ref> found) {
-        String[] words = ls.strip().split("\\s+");
+    static void parse(String code, int lineNumber, List<Ref> found) {
+        if (code.isBlank())
+            return;
+        String[] words = code.strip().split("\\s+");
         if (!MAVEN.contains(words[0]))
             return;
         for (String word : words) {
@@ -72,7 +74,7 @@ final class MavenCommands {
                     if (name.startsWith("?") || name.contains("<") || name.contains("${"))
                         continue;
                     String kind = isModule ? "module" : "profile";
-                    found.add(new Ref(kind, name.replaceFirst("^[!-]", ""), i));
+                    found.add(new Ref(kind, name.replaceFirst("^[!+-]", ""), lineNumber));
                 }
             }
         }
