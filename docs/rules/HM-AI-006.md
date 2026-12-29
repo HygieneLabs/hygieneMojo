@@ -10,7 +10,7 @@ The agent runs the command as written. It fails, or an unknown profile is skippe
 
 ## Reported
 
-`AGENTS.md`, in a project without a `legacy` module:
+`AGENTS.md`:
 
 ```markdown
 Run `mvn test -pl legacy` before you commit.
@@ -18,10 +18,10 @@ Run `mvn test -pl legacy` before you commit.
 
 ## Not reported
 
-`AGENTS.md`, in a project with a `core` module:
+`AGENTS.md`:
 
 ```markdown
-Run `mvn test -pl core` before you commit.
+Run `mvn test` before you commit.
 ```
 
 ## How to fix it
