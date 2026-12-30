@@ -37,6 +37,7 @@ public final class HygieneConfiguration {
     private boolean validateSbom = false;
     private boolean checkSystemOut = false;
     private boolean checkTodos = false;
+    private boolean checkTestNaming = false;
     private boolean checkExistingHelpers = false;
     private Set<String> disabledRules = Set.of();
     private boolean scanCommitHistory = false;
@@ -273,6 +274,14 @@ public final class HygieneConfiguration {
 
     public void setCheckTodos(boolean v) {
         this.checkTodos = v;
+    }
+
+    public boolean isCheckTestNaming() {
+        return checkTestNaming;
+    }
+
+    public void setCheckTestNaming(boolean v) {
+        this.checkTestNaming = v;
     }
 
     // upper case, sorted
