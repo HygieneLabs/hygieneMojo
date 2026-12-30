@@ -14,6 +14,7 @@ import io.github.hygienelabs.hygiene.report.HygieneReportWriter;
 import io.github.hygienelabs.hygiene.report.ReactorFindings;
 import io.github.hygienelabs.hygiene.report.SarifReportWriter;
 import io.github.hygienelabs.hygiene.spi.HygieneRule;
+import io.github.hygienelabs.hygiene.validator.AgentCommandsValidator;
 import io.github.hygienelabs.hygiene.validator.AgentConfigValidator;
 import io.github.hygienelabs.hygiene.validator.CommitHistoryValidator;
 import io.github.hygienelabs.hygiene.validator.ConventionalCommitValidator;
@@ -614,6 +615,7 @@ public class HygieneMojo extends AbstractMojo {
                 new ExistingHelperValidator(),
                 new LookAlikeLetterValidator(),
                 new AgentConfigValidator(),
+                new AgentCommandsValidator(),
                 new ReadmeVersionValidator(),
                 new TestNamingValidator()
         );
