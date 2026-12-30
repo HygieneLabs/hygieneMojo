@@ -305,4 +305,30 @@ class SensitiveFileValidatorTest {
 
         assertThat(validator.validate(context(root))).hasSize(1);
     }
+
+    @Test
+    void keystoresAndCredentialPathsAreReported() throws Exception {
+        for (String name : List.of("app.jceks", "app.bks", "app.bcfks", "secring.gpg",
+                ".dockercfg", ".dockerconfigjson", ".docker/config.json", ".kube/config",
+                ".aws/credentials", "settings-security.xml", "id_ed25519_sk", "id_ecdsa_sk")) {
+            write(root, name, "x");
+        }
+        assertThat(validator.validate(context(root))).hasSize(12);
+    }
+
+    @Test
+    void plainConfigAndCredentialsAreNotReported() throws Exception {
+        write(root, "config.json", "{}");
+        write(root, "config", "x");
+        write(root, "credentials", "x");
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void credentialPathAdviceNamesThePathNotJustTheFileName() throws Exception {
+        write(root, ".kube/config", "x");
+        var findings = validator.validate(context(root));
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).message()).contains("add '.kube/config' to .gitignore");
+    }
 }

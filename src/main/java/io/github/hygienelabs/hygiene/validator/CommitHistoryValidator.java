@@ -37,7 +37,10 @@ public final class CommitHistoryValidator implements HygieneValidator {
                     List.of("-c", "log.showSignature=false", "log", "-p", "--reverse", "--no-renames", "--relative"),
                     List.of(DiffLines.COMMIT_FORMAT, base + "..HEAD"));
             if (log == null) return List.of(notCompared(cfg.getBaselineBranch()));
-            return scan(context, DiffLines.parse(log).added());
+            Set<String> reported = new HashSet<>();
+            List<Finding> findings = new ArrayList<>(scan(context, DiffLines.parse(log).added(), reported));
+            scanAddedSensitiveFiles(context, root, base, reported, findings);
+            return List.copyOf(findings);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return List.of(notCompared(cfg.getBaselineBranch()));
@@ -46,7 +49,7 @@ public final class CommitHistoryValidator implements HygieneValidator {
         }
     }
 
-    private List<Finding> scan(ValidationContext context, List<DiffLines.Added> added) {
+    private List<Finding> scan(ValidationContext context, List<DiffLines.Added> added, Set<String> reported) {
         List<Finding> findings = new ArrayList<>();
         Set<String> committed = Set.copyOf(RepositoryFiles.list(context));
         Map<String, Set<String>> current = new HashMap<>();
@@ -65,6 +68,7 @@ public final class CommitHistoryValidator implements HygieneValidator {
             if (committed.contains(path)
                     && current.computeIfAbsent(path, p -> lines(context, p)).contains(line.text().strip())) continue;
 
+            reported.add(path);
             findings.add(Finding.of(Severity.ERROR, getClass().getSimpleName(),
                     "Commit " + line.commit() + " added a potential secret to " + path + ":" + line.line()
                             + " that was removed later — matched pattern: " + match
@@ -73,6 +77,44 @@ public final class CommitHistoryValidator implements HygieneValidator {
                     RULE_ID, committed.contains(path) ? FindingLocation.file(path) : null));
         }
         return List.copyOf(findings);
+    }
+
+    // a sensitive file by name, added and removed again. its content may match no secret pattern,
+    // and a binary keystore has no added lines at all, so the diff above never sees it
+    private void scanAddedSensitiveFiles(ValidationContext context, File root, String base,
+                                         Set<String> reported, List<Finding> findings)
+            throws IOException, InterruptedException {
+        String log = GitDiff.gitDiffLines(root,
+                List.of("-c", "log.showSignature=false", "log", "--diff-filter=A", "--name-only",
+                        "--reverse", "--no-renames", "--relative"),
+                List.of(DiffLines.COMMIT_FORMAT, base + "..HEAD"));
+        if (log == null) return;
+
+        Set<String> committed = Set.copyOf(RepositoryFiles.list(context));
+        String commit = null;
+        for (String line : log.lines().toList()) {
+            if (!line.isEmpty() && line.charAt(0) == 0) {
+                commit = line.substring(1).strip();
+                continue;
+            }
+            String path = line.strip();
+            // still there, so SensitiveFileValidator reports it. already reported above, a test
+            // fixture or a skipped directory is not reported again
+            if (path.isEmpty() || committed.contains(path) || reported.contains(path)
+                    || isSkipped(path, context) || RepositoryFiles.isTestSource(path)
+                    || !SensitiveFileValidator.isSensitiveFile(path, context.getConfiguration())) continue;
+
+            String content = commit == null ? null
+                    : Commands.gitOutput(root, "show", commit + ":./" + path);
+            if (SensitiveFileValidator.isPublicCertificateOnly(path, content,
+                    context.getConfiguration())) continue;
+            reported.add(path);
+            findings.add(Finding.of(Severity.ERROR, getClass().getSimpleName(),
+                    "Commit " + commit + " added the sensitive file " + path
+                            + " that was removed later. It is still in the history: replace the credential, and squash or rewrite"
+                            + " the commits before they are merged.",
+                    RULE_ID, null));
+        }
     }
 
     private static Set<String> lines(ValidationContext context, String path) {

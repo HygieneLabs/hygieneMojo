@@ -153,4 +153,24 @@ class SourceSuppressionValidatorTest {
         assertThat(validator.validate(context(root, cfg))).singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("1 new @SuppressWarnings annotation found (limit: 0)"));
     }
+
+    @Test
+    void countsNosonarInJavaScriptShellPythonAndDockerfiles() throws Exception {
+        write(root, "web/app.js", String.join("\n",
+                "// NOSONAR legacy",
+                "const s = \"// NOSONAR in string\";") + "\n");
+        write(root, "scripts/run.sh", "echo ok # NOSONAR shell\n");
+        write(root, "tools/check.py", "x = 1  # NOSONAR python\n");
+        write(root, "Dockerfile", String.join("\n",
+                "# NOSONAR base image",
+                "RUN echo \"# NOSONAR in string\"") + "\n");
+
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setNoSonarLimit(1);
+
+        assertThat(validator.validate(context(root, cfg))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SRC-005");
+            assertThat(f.message()).contains("4 NOSONAR comment markers", "limit: 1");
+        });
+    }
 }

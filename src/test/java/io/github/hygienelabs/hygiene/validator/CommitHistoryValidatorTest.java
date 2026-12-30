@@ -138,6 +138,34 @@ class CommitHistoryValidatorTest {
     }
 
     @Test
+    void sensitiveFilesAddedAndRemovedAreReported() throws Exception {
+        commit("server.pem", "x");
+        commit("keys.properties", SECRET);
+        commit("id_rsa", "x");
+        commit("app.p12", "x");
+        commit(".env", "x=1");
+        TestGit.git(root, "rm", "-q", "server.pem", "keys.properties", "id_rsa", "app.p12", ".env");
+        commit("app.properties", "x=1");
+
+        List<Finding> findings = run();
+        assertThat(findings).hasSize(5);
+        assertThat(findings.toString())
+                .contains("server.pem", "keys.properties", "id_rsa", "app.p12", ".env");
+        assertThat(findings).allSatisfy(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-004");
+        });
+    }
+
+    @Test
+    void sensitiveFileThatIsStillThereIsLeftToSensitiveFileValidator() throws Exception {
+        commit("server.pem", "x");
+
+        assertThat(run()).isEmpty();
+        assertThat(new SensitiveFileValidator().validate(context(root))).hasSize(1);
+    }
+
+    @Test
     void worksBelowTheRepositoryRoot() throws Exception {
         commit("service/app.properties", SECRET);
         commit("other/app.properties", SECRET);
@@ -146,5 +174,13 @@ class CommitHistoryValidatorTest {
 
         assertThat(new CommitHistoryValidator().validate(context(root.resolve("service"), cfg))).singleElement()
                 .satisfies(f -> assertThat(f.location()).isEqualTo(FindingLocation.file("app.properties")));
+    }
+
+    @Test
+    void publicCertificateAddedAndRemovedIsNotReported() throws Exception {
+        commit("ca.pem", "-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----\n");
+        TestGit.git(root, "rm", "-q", "ca.pem");
+        commit("app.properties", "x=1");
+        assertThat(run()).isEmpty();
     }
 }

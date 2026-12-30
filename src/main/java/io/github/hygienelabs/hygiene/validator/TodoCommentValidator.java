@@ -20,8 +20,14 @@ public class TodoCommentValidator implements HygieneValidator {
 
     static final Set<String> SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
-            ".json", ".md", ".sql", ".groovy", ".kt"
+            ".json", ".md", ".sql", ".groovy", ".kt",
+            ".kts", ".gradle", ".scala", ".js", ".sh", ".py"
     );
+
+    static boolean isScannedFile(String fileName) {
+        return ValidatorFileUtils.hasExtension(fileName, SCANNED_EXTENSIONS)
+                || SecretPatterns.isDockerfile(fileName);
+    }
 
     // whole words only, otherwise BUG matches DEBUG and XXX matches xxxl
     private static final Pattern TODO_MARKER =
@@ -73,7 +79,7 @@ public class TodoCommentValidator implements HygieneValidator {
                 if (ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
                 if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, fileLines, totalCount, context);
-            } else if (ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)) {
+            } else if (isScannedFile(entry.getName())) {
                 scanFile(projectRoot, entry, fileLines, totalCount);
             }
         }
@@ -97,7 +103,7 @@ public class TodoCommentValidator implements HygieneValidator {
     }
 
     static List<Integer> commentMarkerLines(File file, Pattern marker) {
-        if (!ValidatorFileUtils.hasExtension(file.getName(), SCANNED_EXTENSIONS)) return List.of();
+        if (!isScannedFile(file.getName())) return List.of();
 
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
         CommentStyle style = commentStyle(file.getName());
@@ -114,7 +120,7 @@ public class TodoCommentValidator implements HygieneValidator {
         return markerLines;
     }
 
-    private enum CommentStyle { C_STYLE, XML_HTML, YAML, PROPERTIES, SQL }
+    private enum CommentStyle { C_STYLE, XML_HTML, YAML, PROPERTIES, SQL, HASH }
 
     private enum ScanState { CODE, BLOCK_COMMENT, TRIPLE_DOUBLE_QUOTE, TRIPLE_SINGLE_QUOTE }
 
@@ -124,6 +130,9 @@ public class TodoCommentValidator implements HygieneValidator {
         if (lower.endsWith(".yml") || lower.endsWith(".yaml")) return CommentStyle.YAML;
         if (lower.endsWith(".properties")) return CommentStyle.PROPERTIES;
         if (lower.endsWith(".sql")) return CommentStyle.SQL;
+        if (lower.endsWith(".sh") || lower.endsWith(".py") || SecretPatterns.isDockerfile(fileName)) {
+            return CommentStyle.HASH;
+        }
         return CommentStyle.C_STYLE;
     }
 
@@ -142,6 +151,7 @@ public class TodoCommentValidator implements HygieneValidator {
                 yield ScanState.CODE;
             }
             case SQL -> extractSql(line, state, comment);
+            case HASH -> extractHash(line, state, comment);
         };
     }
 
@@ -178,7 +188,7 @@ public class TodoCommentValidator implements HygieneValidator {
             } else if (line.startsWith("/*", i)) {
                 state = ScanState.BLOCK_COMMENT;
                 i += 2;
-            } else if (line.charAt(i) == '"' || line.charAt(i) == '\'') {
+            } else if (line.charAt(i) == '"' || line.charAt(i) == '\'' || line.charAt(i) == '`') {
                 i = endOfLiteral(line, i);
             } else {
                 i++;
@@ -271,6 +281,35 @@ public class TodoCommentValidator implements HygieneValidator {
                 i += 2;
             } else if (line.charAt(i) == '\'' || line.charAt(i) == '"') {
                 i = endOfDoubledQuoteLiteral(line, i, line.charAt(i));
+            } else {
+                i++;
+            }
+        }
+        return state;
+    }
+
+    private static ScanState extractHash(String line, ScanState state, StringBuilder comment) {
+        int i = 0;
+        while (i < line.length()) {
+            if (state == ScanState.TRIPLE_DOUBLE_QUOTE || state == ScanState.TRIPLE_SINGLE_QUOTE) {
+                String delim = state == ScanState.TRIPLE_DOUBLE_QUOTE ? "\"\"\"" : "'''";
+                if (line.startsWith(delim, i)) {
+                    state = ScanState.CODE;
+                    i += 3;
+                } else {
+                    i += line.charAt(i) == '\\' ? 2 : 1;
+                }
+            } else if (line.charAt(i) == '#' && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
+                comment.append(line, i + 1, line.length());
+                return ScanState.CODE;
+            } else if (line.startsWith("\"\"\"", i)) {
+                state = ScanState.TRIPLE_DOUBLE_QUOTE;
+                i += 3;
+            } else if (line.startsWith("'''", i)) {
+                state = ScanState.TRIPLE_SINGLE_QUOTE;
+                i += 3;
+            } else if (line.charAt(i) == '"' || line.charAt(i) == '\'') {
+                i = endOfLiteral(line, i);
             } else {
                 i++;
             }

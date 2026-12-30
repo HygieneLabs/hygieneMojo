@@ -1,21 +1,42 @@
 package io.github.hygienelabs.hygiene.validator;
 
 import io.github.hygienelabs.hygiene.model.Finding;
+import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginManagement;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class JavaVersionConsistencyValidator implements HygieneValidator {
 
     private static final String RULE_ID = "HM-BLD-001";
     private static final String COMPILER_PLUGIN = "org.apache.maven.plugins:maven-compiler-plugin";
     private static final String PROP_JAVA = "java.version";
+    private static final Pattern FIRST_NUMBER = Pattern.compile("(\\d+)");
+    // a tag such as 17-jre or 21-alpine starts with the version. alpine3.19 and ol8-java17 do not, and their numbers
+    // are not the Java version.
+    private static final Pattern JAVA_IN_TAG = Pattern.compile("(?:open-)?(?:jdk|jre)?-?(\\d{1,2})(?!\\d)");
+    // Red Hat images name the version in the image, as in ubi9/openjdk-17-runtime:1.20, where the tag is only the
+    // version of the image itself
+    private static final Pattern JAVA_IN_NAME = Pattern.compile("openjdk-(\\d{1,2})(?!\\d)");
+    // a tag such as 17-jre or 21-alpine only means a Java version on an image that is a JDK or a JRE
+    private static final Set<String> JAVA_IMAGE_MARKERS = Set.of(
+            "jdk", "jre", "openjdk", "temurin", "corretto", "zulu", "liberica", "semeru", "graalvm");
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -79,7 +100,108 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
             }
         }
 
+        Integer projectJava = majorVersion(release != null ? release.value()
+                : target != null ? target.value()
+                        : source != null ? source.value()
+                                : java);
+        DockerImage image = dockerImage(context.getProjectRoot());
+        if (projectJava != null && image != null && image.java() < projectJava) {
+            findings.add(Finding.of(
+                    Severity.WARNING,
+                    getClass().getSimpleName(),
+                    "The Dockerfile runs Java " + image.java() + " (" + image.reference()
+                            + ") but the project is built for Java " + projectJava
+                            + ". An application started from that image will not run.",
+                    RULE_ID, FindingLocation.file("Dockerfile")
+            ));
+        }
+
         return List.copyOf(findings);
+    }
+
+    private record DockerImage(String reference, int java) {
+    }
+
+    // the last stage of a Dockerfile is the one that runs, so only its FROM counts
+    private static DockerImage dockerImage(File projectRoot) {
+        File dockerfile = new File(projectRoot, "Dockerfile");
+        if (!dockerfile.isFile()) {
+            return null;
+        }
+        Map<String, String> stages = new HashMap<>();
+        String lastImage = null;
+        try {
+            for (String line : Files.readAllLines(dockerfile.toPath(), StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (!trimmed.regionMatches(true, 0, "FROM ", 0, 5)) {
+                    continue;
+                }
+                String[] tokens = trimmed.split("\\s+");
+                String image = null;
+                String stageName = null;
+                for (int i = 1; i < tokens.length; i++) {
+                    if (tokens[i].startsWith("--")) {
+                        continue; // FROM --platform=linux/amd64 image
+                    }
+                    if ("AS".equalsIgnoreCase(tokens[i]) && i + 1 < tokens.length) {
+                        stageName = tokens[i + 1];
+                        break;
+                    }
+                    if (image == null) {
+                        image = tokens[i];
+                    }
+                }
+                if (image == null) {
+                    continue;
+                }
+                // a stage that starts from an earlier one names it, so the earlier image is the one that runs
+                String resolved = stages.getOrDefault(image, image);
+                if (stageName != null) {
+                    stages.put(stageName, resolved);
+                }
+                lastImage = resolved;
+            }
+        } catch (IOException e) {
+            return null;
+        }
+        return lastImage == null ? null : javaImage(lastImage);
+    }
+
+    // eclipse-temurin:17-jre, amazoncorretto:21-alpine and openjdk:11 name the version at the start of the tag, and
+    // ubi9/openjdk-17-runtime:1.20 names it in the image, so the tag is left alone there. An image that is not a JDK,
+    // a tag without a version at its start, and a digest after @ are left alone.
+    private static DockerImage javaImage(String from) {
+        String reference = from.split("@")[0];
+        // a colon before the last slash belongs to the registry, as in localhost:5000/openjdk-17-runtime
+        int colon = reference.lastIndexOf(':');
+        boolean hasTag = colon > reference.lastIndexOf('/');
+        if (hasTag && colon == reference.length() - 1) {
+            return null;
+        }
+        String image = (hasTag ? reference.substring(0, colon) : reference).toLowerCase(Locale.ROOT);
+        if (JAVA_IMAGE_MARKERS.stream().noneMatch(image::contains)) {
+            return null;
+        }
+        Matcher inName = JAVA_IN_NAME.matcher(image);
+        if (inName.find()) {
+            return new DockerImage(reference, Integer.parseInt(inName.group(1)));
+        }
+        if (!hasTag) {
+            return null;
+        }
+        Matcher matcher = JAVA_IN_TAG.matcher(reference.substring(colon + 1));
+        if (!matcher.lookingAt()) {
+            return null;
+        }
+        return new DockerImage(reference, Integer.parseInt(matcher.group(1)));
+    }
+
+    private static Integer majorVersion(String value) {
+        if (value == null) {
+            return null;
+        }
+        Matcher matcher = FIRST_NUMBER.matcher(value.trim());
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : null;
     }
 
     private record VersionPair(CompilerVersion first, CompilerVersion second, String advice) {

@@ -51,6 +51,7 @@ nav:
           - rules/HM-AI-002.md
           - rules/HM-AI-003.md
           - rules/HM-AI-004.md
+          - rules/HM-AI-006.md
       - Secrets:
           - rules/HM-SEC-001.md
           - rules/HM-SEC-002.md

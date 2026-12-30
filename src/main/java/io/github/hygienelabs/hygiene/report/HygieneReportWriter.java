@@ -26,7 +26,7 @@ public final class HygieneReportWriter {
         try (Writer writer = Files.newBufferedWriter(outputFile.toPath(), StandardCharsets.UTF_8)) {
             writer.write(toJson(report));
             String message = "HygieneMojo: report written to " + outputFile.getAbsolutePath();
-            if (report.getFindings().isEmpty()) {
+            if (report.findings().isEmpty()) {
                 log.debug(message);
             } else {
                 log.info(message);
@@ -41,27 +41,27 @@ public final class HygieneReportWriter {
         sb.append("{\n");
 
         sb.append("  \"project\": ").append(Json.quote(
-                report.getProjectGroupId() + ":"
-                        + report.getProjectArtifactId() + ":"
-                        + report.getProjectVersion()))
+                report.projectGroupId() + ":"
+                        + report.projectArtifactId() + ":"
+                        + report.projectVersion()))
                 .append(",\n");
 
-        sb.append("  \"timestamp\": ").append(Json.quote(report.getTimestamp().toString())).append(",\n");
+        sb.append("  \"timestamp\": ").append(Json.quote(report.timestamp().toString())).append(",\n");
         sb.append("  \"passed\": ").append(report.isPassed()).append(",\n");
 
         sb.append("  \"summary\": {\n");
-        sb.append("    \"errors\": ").append(report.getErrorCount()).append(",\n");
-        sb.append("    \"warnings\": ").append(report.getWarningCount()).append(",\n");
-        sb.append("    \"infos\": ").append(report.getInfoCount()).append("\n");
+        sb.append("    \"errors\": ").append(report.errorCount()).append(",\n");
+        sb.append("    \"warnings\": ").append(report.warningCount()).append(",\n");
+        sb.append("    \"infos\": ").append(report.infoCount()).append("\n");
         sb.append("  },\n");
 
         sb.append("  \"findings\": [");
-        if (report.getFindings().isEmpty()) {
+        if (report.findings().isEmpty()) {
             sb.append("]");
         } else {
             sb.append("\n");
-            for (int i = 0; i < report.getFindings().size(); i++) {
-                Finding f = report.getFindings().get(i);
+            for (int i = 0; i < report.findings().size(); i++) {
+                Finding f = report.findings().get(i);
                 sb.append("    {\n");
                 sb.append("      \"severity\": ").append(Json.quote(f.severity().name())).append(",\n");
                 sb.append("      \"validator\": ").append(Json.quote(f.validatorName())).append(",\n");
@@ -77,7 +77,7 @@ public final class HygieneReportWriter {
                     sb.append("}");
                 }
                 sb.append("\n    }");
-                if (i < report.getFindings().size() - 1) sb.append(",");
+                if (i < report.findings().size() - 1) sb.append(",");
                 sb.append("\n");
             }
             sb.append("  ]");

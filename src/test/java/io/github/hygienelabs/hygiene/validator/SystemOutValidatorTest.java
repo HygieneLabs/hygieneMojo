@@ -73,9 +73,24 @@ class SystemOutValidatorTest {
     }
 
     @Test
+    void methodReferenceAppendAndWriteAreReported() throws Exception {
+        write(root, "src/main/java/A.java", String.join("\n",
+                "class A { void f(java.util.List<String> names) {",
+                "  names.forEach(System.out::println);",
+                "  System.out.append(\"done\");",
+                "  System.err.write(33);",
+                "  System.out.println(\"done\");",
+                "} }"));
+
+        assertThat(validator.validate(context(root, enabled()))).hasSize(4)
+                .extracting(f -> f.location().startLine()).containsExactly(2, 3, 4, 5);
+    }
+
+    @Test
     void namesInsideStringLiteralsAreNotCalls() throws Exception {
         write(root, "src/main/java/A.java",
-                "class A {\n  String[] p = {\"System.out.print\", \".printStackTrace(\"};\n}");
+                "class A {\n  String[] p = {\"System.out.print\", \"System.out::println\","
+                        + " \"System.out.append(\", \".printStackTrace(\"};\n}");
 
         assertThat(validator.validate(context(root, enabled()))).isEmpty();
     }
@@ -124,5 +139,56 @@ class SystemOutValidatorTest {
                 .satisfies(f -> assertThat(f.message())
                         .contains("src/main/java/A.java")
                         .doesNotContain(root.toString()));
+    }
+
+    @Test
+    void ioAndStaticImportsAreReported() throws Exception {
+        write(root, "src/main/java/A.java", String.join("\n",
+                "import static java.lang.System.out;",
+                "import static java.lang.IO.println;",
+                "class A { void f(Exception e) {",
+                " IO.println(1);", " IO.print(2);", " Runnable r = IO::println;",
+                " out.println(3);", " println(4);", " e.printStackTrace(System.err);",
+                " System.out", ".println(5);", "} }"));
+        assertThat(validator.validate(context(root, enabled()))).hasSize(8);
+    }
+
+    @Test
+    void ownIoAndBareOutAreNotReported() throws Exception {
+        write(root, "src/main/java/A.java", String.join("\n",
+                "import com.example.IO;",
+                "class A { PrintStream out; void f(Exception e) {",
+                " IO.println(1); out.println(2); e.printStackTrace(new PrintWriter(w));",
+                "} }"));
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void ownIoInSamePackageIsNotReported() throws Exception {
+        write(root, "src/main/java/app/IO.java", "package app; public class IO { static void println(int i) {} }");
+        write(root, "src/main/java/app/A.java", "package app; class A { void f() { IO.println(1); } }");
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void ownIoDeclaredInSameFileIsNotReported() throws Exception {
+        write(root, "src/main/java/app/A.java", String.join("\n",
+                "package app;", "class IO { static void println(int i) {} }",
+                "class A { void f() { IO.println(1); } }"));
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void fullyQualifiedOtherIoIsNotReported() throws Exception {
+        write(root, "src/main/java/app/A.java",
+                "package app; class A { void f() { com.acme.IO.println(1); } }");
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void fullyQualifiedJavaLangIoIsReported() throws Exception {
+        write(root, "src/main/java/app/A.java",
+                "package app; class A { void f() { java.lang.IO.println(1); } }");
+        assertThat(validator.validate(context(root, enabled()))).hasSize(1);
     }
 }

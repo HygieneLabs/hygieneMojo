@@ -23,6 +23,26 @@ Maven takes the newest version, or the one that belongs to the installed Maven. 
 </build>
 ```
 
+### In a profile
+
+`pom.xml`:
+
+```xml
+<profiles>
+    <profile>
+        <id>release</id>
+        <build>
+            <plugins>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                </plugin>
+            </plugins>
+        </build>
+    </profile>
+</profiles>
+```
+
 ## Not reported
 
 `pom.xml`:
@@ -37,6 +57,37 @@ Maven takes the newest version, or the one that belongs to the installed Maven. 
         </plugin>
     </plugins>
 </build>
+```
+
+### In a profile, with the version in pluginManagement
+
+`pom.xml`:
+
+```xml
+<build>
+    <pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.2</version>
+            </plugin>
+        </plugins>
+    </pluginManagement>
+</build>
+<profiles>
+    <profile>
+        <id>release</id>
+        <build>
+            <plugins>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                </plugin>
+            </plugins>
+        </build>
+    </profile>
+</profiles>
 ```
 
 ## How to fix it

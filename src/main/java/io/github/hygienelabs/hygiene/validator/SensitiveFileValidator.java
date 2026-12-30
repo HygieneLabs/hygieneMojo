@@ -28,12 +28,13 @@ public final class SensitiveFileValidator implements HygieneValidator {
             "application-local.properties", "application-local.yml", "application-local.yaml",
             "secrets.yml", "secrets.yaml", "secrets.json",
             "credentials.json", "serviceaccount.json", "service-account.json",
-            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
-            ".netrc", "_netrc", ".pypirc", ".git-credentials", ".pgpass", ".htpasswd", "kubeconfig"
+            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ed25519_sk", "id_ecdsa_sk",
+            ".netrc", "_netrc", ".pypirc", ".git-credentials", ".pgpass", ".htpasswd", "kubeconfig", "secring.gpg", ".dockercfg",
+            ".dockerconfigjson", "settings-security.xml"
     );
 
     private static final Set<String> DEFAULT_SENSITIVE_EXTENSIONS = Set.of(
-            ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".cer", ".der",
+            ".pem", ".key", ".p12", ".pfx", ".jks", ".jceks", ".bks", ".bcfks", ".keystore", ".cer", ".der",
             // Apple and PuTTY private keys, and the KeePass password database
             ".p8", ".ppk", ".kdbx",
             // terraform keeps every resource attribute in there, passwords included,
@@ -95,7 +96,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
             } else if (git.isPresent() ? git.get().untracked().contains(path)
                     : !gitignore.isIgnored(path)) {
                 findings.add(finding(path, "Sensitive file present and not excluded by .gitignore: " + path
-                        + " — add '" + name + "' to .gitignore."));
+                        + " — add '" + (isSensitivePath(path) ? path : name) + "' to .gitignore."));
             }
         }
         return List.copyOf(findings);
@@ -118,7 +119,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
                 // tls tests need certificates and keys, they protect nothing
                 if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, filenames, extensions, userExtensions, candidates, context);
-            } else if (isReportable(entry, filenames, extensions, userExtensions)) {
+            } else if (isReportable(entry, ValidatorFileUtils.relativePath(projectRoot, entry), filenames, extensions, userExtensions)) {
                 candidates.add(ValidatorFileUtils.relativePath(projectRoot, entry));
             }
         }
@@ -129,16 +130,39 @@ public final class SensitiveFileValidator implements HygieneValidator {
      * {@code additionalSensitiveFilenames} is always reported, whatever the file holds. Any other file with a
      * certificate extension is skipped when it holds only public certificates.
      */
-    private static boolean isReportable(File entry,
+    private static boolean isReportable(File entry, String relativePath,
                                         Set<String> filenames, Set<String> extensions,
                                         List<String> userExtensions) {
-        if (!isSensitive(entry.getName(), filenames, extensions)) {
+        if (!isSensitive(entry.getName(), filenames, extensions) && !isSensitivePath(relativePath)) {
             return false;
         }
         if (filenames.contains(entry.getName().toLowerCase(Locale.ROOT))) {
             return true;
         }
         return !isPublicCertificateOnly(entry, userExtensions);
+    }
+
+    /**
+     * Whether a path is sensitive by name alone, without reading the file. Used for files that
+     * only exist in commit history, where there is no content left to inspect.
+     */
+    static boolean isSensitiveFile(String path, HygieneConfiguration cfg) {
+        Set<String> sensitiveFilenames = HygieneConfiguration.merge(
+                DEFAULT_SENSITIVE_FILENAMES, lower(cfg.getAdditionalSensitiveFilenames()));
+        Set<String> sensitiveExtensions = HygieneConfiguration.merge(
+                DEFAULT_SENSITIVE_EXTENSIONS, lower(cfg.getAdditionalSensitiveExtensions()));
+        return isSensitivePath(path)
+                || isSensitive(ValidatorFileUtils.fileName(path), sensitiveFilenames, sensitiveExtensions);
+    }
+
+    private static boolean isSensitivePath(String path) {
+        String normalized = path.replace('\\', '/').toLowerCase(Locale.ROOT);
+        return normalized.equals(".docker/config.json")
+                || normalized.endsWith("/.docker/config.json")
+                || normalized.equals(".kube/config")
+                || normalized.endsWith("/.kube/config")
+                || normalized.equals(".aws/credentials")
+                || normalized.endsWith("/.aws/credentials");
     }
 
     private static boolean isSensitive(String fileName,
@@ -158,20 +182,30 @@ public final class SensitiveFileValidator implements HygieneValidator {
      * {@code additionalSensitiveExtensions} is always reported by name, and so is a file that cannot be read as text,
      * that also holds a private key, or that holds anything besides base64 between the certificate markers.
      */
-    private static boolean isPublicCertificateOnly(File file, List<String> userExtensions) {
-        String name = file.getName().toLowerCase(Locale.ROOT);
-        if (CERTIFICATE_EXTENSIONS.stream().noneMatch(name::endsWith)) {
+    private static boolean isPublicCertificateOnly(String name, String text,
+                                                   List<String> userExtensions) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (CERTIFICATE_EXTENSIONS.stream().noneMatch(lower::endsWith)) {
             return false;
         }
-        if (userExtensions.stream().anyMatch(name::endsWith)) {
+        if (userExtensions.stream().anyMatch(lower::endsWith)) {
             return false;
         }
-        String text = readText(file);
-        if (text == null || text.contains("PRIVATE KEY")) {
+        if (text == null || text.indexOf('\0') >= 0 || text.contains("PRIVATE KEY")) {
             return false;
         }
         String withoutCertificates = withoutCertificates(text);
         return !withoutCertificates.equals(text) && withoutCertificates.isBlank();
+    }
+
+    private static boolean isPublicCertificateOnly(File file, List<String> userExtensions) {
+        return isPublicCertificateOnly(file.getName(), readText(file), userExtensions);
+    }
+
+    static boolean isPublicCertificateOnly(String path, String text, HygieneConfiguration cfg) {
+        String name = ValidatorFileUtils.fileName(path).toLowerCase(Locale.ROOT);
+        if (lower(cfg.getAdditionalSensitiveFilenames()).contains(name)) return false;
+        return isPublicCertificateOnly(name, text, cfg.getAdditionalSensitiveExtensions());
     }
 
     private static String readText(File file) {

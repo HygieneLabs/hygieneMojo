@@ -68,6 +68,7 @@ public final class SarifReportWriter {
             Map.entry("HM-AI-002", new Rule("McpCredential", "Credential in an MCP configuration", Severity.ERROR)),
             Map.entry("HM-AI-003", new Rule("UnrestrictedAgent", "AI agent may run any shell command without asking", Severity.WARNING)),
             Map.entry("HM-AI-004", new Rule("LocalPathForAgent", "Path of one developer's machine in an AI agent file", Severity.INFO)),
+            Map.entry("HM-AI-006", new Rule("OutdatedMavenCommand", "Maven command in an AI agent file names something the project lacks", Severity.WARNING)),
             Map.entry("HM-DB-001", new Rule("ChangedMigration", "Migration was changed after it was merged", Severity.ERROR)),
             Map.entry("HM-DB-002", new Rule("DuplicateMigration", "Two migrations have the same version", Severity.ERROR)),
             Map.entry("HM-DB-003", new Rule("OutOfOrderMigration", "New migration has a lower version than a merged one", Severity.WARNING)),

@@ -78,6 +78,14 @@ class RulePagesTest {
         assertThat(ids()).allMatch(SarifReportWriter::isBuiltInRule).containsExactlyElementsOf(linked);
     }
 
+    @Test
+    void eachRuleIsInTheMenuOfTheWebsite() throws IOException {
+        List<String> menu = Pattern.compile("^ +- rules/(HM-[A-Z]+-\\d+)\\.md$", Pattern.MULTILINE)
+                .matcher(Files.readString(Path.of("mkdocs.yml"))).results().map(m -> m.group(1)).toList();
+
+        assertThat(menu).containsExactlyInAnyOrderElementsOf(ids().toList());
+    }
+
     @ParameterizedTest
     @MethodSource("ids")
     void theFactsAreTheOnesInTheTable(String id) throws IOException {

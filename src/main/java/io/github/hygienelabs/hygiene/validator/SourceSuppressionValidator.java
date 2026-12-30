@@ -95,7 +95,7 @@ public final class SourceSuppressionValidator implements HygieneValidator {
                 countAnnotations(projectRoot, entry, relativePath, DISABLED, realRoot, changes,
                         baselineApplied, disabledTests);
             }
-            if (ValidatorFileUtils.hasExtension(entry.getName(), TodoCommentValidator.SCANNED_EXTENSIONS)) {
+            if (TodoCommentValidator.isScannedFile(entry.getName())) {
                 for (int line : TodoCommentValidator.commentMarkerLines(entry, NOSONAR)) {
                     if (isIncluded(projectRoot, entry, line, realRoot, changes, baselineApplied)) {
                         noSonar.add(relativePath, line);

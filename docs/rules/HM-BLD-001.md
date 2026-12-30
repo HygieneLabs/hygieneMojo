@@ -37,6 +37,16 @@ Set only `maven.compiler.release`. With Spring Boot's parent, set only `java.ver
 
 The rule reads `source`, `target` and `release` from the effective `maven-compiler-plugin` configuration. A value there overrides the corresponding property. Versions found only in an execution or in `pluginManagement` also prevent the missing-version INFO. The rule does not compare those declarations independently, since an execution may intentionally use a different Java version.
 
+## The Dockerfile
+
+The pom and the Dockerfile can name different Java versions, and the application then fails at startup because the bytecode is newer than the runtime. The rule reads the last stage of the `Dockerfile` in the folder of the module, since that is the stage that runs, and reports a WARNING when its image names an older Java than the pom.
+
+The version comes from the start of the tag, so `eclipse-temurin:17-jre`, `amazoncorretto:21-alpine` and `openjdk:11` are understood. Some images name the version in the image itself instead, as in `registry.access.redhat.com/ubi9/openjdk-17-runtime:1.20`, where the tag is only the version of the image; the version in the name counts there, and the tag is left alone. A digest after `@` is ignored, `FROM --platform=...` is skipped, and a stage that starts from an earlier one (`FROM base`) is resolved to the image of that stage.
+
+These stay quiet: an image of the same or a newer version, a tag that does not start with a version such as `alpine3.19` or `ol8-java17`, an image that is no JDK such as `nginx:1.25`, and a project without a Dockerfile.
+
+GitHub Actions, `.java-version` and `.sdkmanrc` are not read yet.
+
 ## Accept a finding or turn the rule off
 
 To accept one finding until a date, add a [waiver](../existing-projects.md#waivers) with `"ruleId": "HM-BLD-001"`. To turn the rule off, use `-Dhygiene.disabledRules=HM-BLD-001` or `<disabledRules>` in the [pom](../configuration.md).

@@ -59,7 +59,9 @@ class ConventionalCommitValidatorTest {
             "refactor(report/sarif): nested scope",
             "feat!: drop java 11",
             "feat(api)!: remove deprecated factory",
-            "Docs: capitalized type is fine"
+            "Docs: capitalized type is fine",
+            "feat(api,web): add login",
+            "fix(@acme/ui): handle null"
     })
     void conventionalSubjectsPass(String subject) {
         assertThat(check(subject)).isEmpty();
@@ -83,7 +85,8 @@ class ConventionalCommitValidatorTest {
 
     @Test
     void mergeAndRevertSubjectsAreSkipped() {
-        assertThat(check("Merge branch 'main' into feature", "Revert \"feat: thing\"", "")).isEmpty();
+        assertThat(check("Merge branch 'main' into feature", "Revert \"feat: thing\"",
+                "Reapply \"feat: add export\"", "")).isEmpty();
     }
 
     @Test

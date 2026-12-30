@@ -2,7 +2,7 @@
 
 **Severity:** WARNING · **Default:** off, turn it on with `-Dhygiene.validateCommits=true` · **Validator:** `ConventionalCommitValidator`
 
-One of the last commits doesn't follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`. Merge commits and the messages of `git revert` are fine.
+One of the last commits doesn't follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`. Merge commits and the messages git writes for `git revert` and for reverting a revert are fine.
 
 ## Why it matters
 
@@ -31,6 +31,15 @@ Commit messages:
 ```text
 fix(login): accept passwords with spaces
 feat: export orders as CSV
+```
+
+### Two scopes
+
+Commit messages:
+
+```text
+feat(api,web): add login
+fix(@acme/ui): handle null
 ```
 
 ### Breaking change and merge commit

@@ -4,6 +4,8 @@
 
 A file that usually holds credentials is committed, or it is in the project and `.gitignore` doesn't cover it: `.env` and `.env.*`, SSH keys, keystores, `*.pem`, `*.p8`, `*.ppk`, `*.kdbx`, `credentials.json`, `*.tfstate` and similar ones.
 
+Keystores such as `app.jceks`, `app.bks` and `app.bcfks`, `secring.gpg`, `.dockercfg`, `.dockerconfigjson`, `.docker/config.json`, `.kube/config`, `.aws/credentials`, Maven `settings-security.xml`, and FIDO SSH keys such as `id_ed25519_sk` are reported too. A plain `config.json`, `config` or `credentials` file elsewhere is not.
+
 ## Why it matters
 
 One `git add .` is enough to publish it.

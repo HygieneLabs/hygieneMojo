@@ -232,4 +232,67 @@ class TodoCommentValidatorTest {
             assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/app.yml", 1));
         });
     }
+
+    @Test
+    void kotlinDslScalaAndJavaScriptCountCStyleCommentsOnly() throws Exception {
+        write(root, "build.gradle.kts", String.join("\n",
+                "val x = 1 // TODO bump version",
+                "val url = \"https://example.com // TODO in string\"") + "\n");
+        write(root, "settings.gradle", String.join("\n",
+                "/* FIXME: rename */",
+                "// HACK workaround",
+                "def link = 'https://example.com /* XXX in string */'") + "\n");
+        write(root, "src/main/scala/App.scala", String.join("\n",
+                "val s = \"// TODO in string\"",
+                "// TODO real comment") + "\n");
+        write(root, "web/app.js", String.join("\n",
+                "// TODO split module",
+                "const a = '/* FIXME in string */';",
+                "const b = `// HACK in template`;",
+                "/* XXX revisit */") + "\n");
+
+        assertThat(validator.validate(context(root, enabled()))).singleElement().satisfies(f -> {
+            assertThat(f.message())
+                    .startsWith("6 TODO")
+                    .contains(
+                            "build.gradle.kts: 1 (line 1)",
+                            "settings.gradle: 2 (lines 1, 2)",
+                            "src/main/scala/App.scala: 1 (line 2)",
+                            "web/app.js: 2 (lines 1, 4)");
+        });
+    }
+
+    @Test
+    void shellPythonAndDockerfileCountHashCommentsOnly() throws Exception {
+        write(root, "scripts/deploy.sh", String.join("\n",
+                "#!/bin/sh",
+                "echo \"# TODO in double quotes\"",
+                "echo '# FIXME in single quotes'",
+                "name=value#not-a-comment TODO",
+                "# HACK real comment",
+                "echo ok  # TODO trailing comment") + "\n");
+        write(root, "tools/check.py", String.join("\n",
+                "url = \"https://example.com/#TODO\"",
+                "pattern = '# FIXME in string'",
+                "doc = \"\"\"",
+                "# TODO inside docstring",
+                "\"\"\"",
+                "x = 1  # TODO real comment",
+                "y = 2 # FIXME trailing") + "\n");
+        write(root, "Dockerfile", String.join("\n",
+                "FROM eclipse-temurin:17-jre",
+                "# TODO pin base image",
+                "RUN echo \"# HACK in string\"",
+                "RUN echo tool#TODO-in-word",
+                "# FIXME multi-stage build") + "\n");
+
+        assertThat(validator.validate(context(root, enabled()))).singleElement().satisfies(f -> {
+            assertThat(f.message())
+                    .startsWith("6 TODO")
+                    .contains(
+                            "Dockerfile: 2 (lines 2, 5)",
+                            "scripts/deploy.sh: 2 (lines 5, 6)",
+                            "tools/check.py: 2 (lines 6, 7)");
+        });
+    }
 }

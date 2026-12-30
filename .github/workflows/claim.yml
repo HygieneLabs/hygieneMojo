@@ -214,7 +214,15 @@ jobs:
           elif [ "$wish" = ask ]; then
             reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
           else
-            bot "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN"
+            # github only assigns people who have a comment here, and gives no error for others
+            assigned=$(GH_TOKEN=$BOT_TOKEN gh api "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" \
+              --jq 'any(.assignees[]; .login == env.LOGIN)')
+            if [ "$assigned" != true ]; then
+              # who deleted the "take" right away doesn't need an answer
+              gh api "repos/$REPO/issues/comments/$COMMENT" --silent || exit 0
+              echo "::error::@$LOGIN could not be assigned"
+              exit 1
+            fi
             reply "It's yours, thank you! $guide explains the setup. If you have a question, ask it here. If you can't continue, comment \`untake\` so that somebody else can."
             done_with +1
           fi

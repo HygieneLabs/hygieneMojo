@@ -4,6 +4,8 @@
 
 `System.out`, `System.err` or `printStackTrace()` in the main sources. Test code is not checked.
 
+`IO.println(...)` from `java.lang.IO`, a statically imported `out.println(...)`, and `e.printStackTrace(System.err)` are reported too. A class of your own named `IO`, a field named `out`, and `printStackTrace(writer)` are not.
+
 ## Why it matters
 
 Console output has no level, no time and no thread, can't be turned off, and often doesn't reach the place where the logs are collected.
@@ -18,6 +20,21 @@ package shop;
 class Order {
     void pay() {
         System.out.println("paid");
+    }
+}
+```
+
+A method reference and `append` or `write` count too. `src/main/java/shop/Names.java`:
+
+```java
+package shop;
+
+import java.util.List;
+
+class Names {
+    void print(List<String> names) {
+        names.forEach(System.out::println);
+        System.out.append("done");
     }
 }
 ```

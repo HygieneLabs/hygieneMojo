@@ -23,7 +23,7 @@ public final class ConventionalCommitValidator implements HygieneValidator {
     );
 
     private static final Pattern CONVENTIONAL = Pattern.compile(
-            "^(\\w+)(?:\\(([\\w\\-./ ]+)\\))?(!)?: (\\S.*)$");
+            "^(\\w+)(?:\\(([\\w\\-./ ,@]+)\\))?(!)?: (\\S.*)$");
 
     private static final int MAX_SUBJECT = 72;
 
@@ -81,7 +81,8 @@ public final class ConventionalCommitValidator implements HygieneValidator {
 
     // messages git writes itself, not worth flagging
     private static boolean isGenerated(String subject) {
-        return subject.startsWith("Merge ") || subject.startsWith("Revert \"");
+        return subject.startsWith("Merge ") || subject.startsWith("Revert \"")
+                || subject.startsWith("Reapply \"");
     }
 
     // null means git is unavailable or this is not a work tree
