@@ -108,45 +108,82 @@ public class TestNamingValidator implements HygieneValidator {
         return 1;
     }
 
-    // which names the build runs: the includes and excludes of Surefire, and of Failsafe when it is set up
+    // which names the build runs: every test run of Surefire, and of Failsafe when it is set up,
+    // decides on its own, so a class is reported only when no run picks it up
     static final class Naming {
 
-        private final List<Pattern> includes;
-        private final List<Pattern> excludes;
-        private final List<Pattern> failsafeIncludes;
-        private final List<Pattern> failsafeExcludes;
+        private final List<Run> runs;
+        private final List<Pattern> failsafePatterns;
         private final boolean failsafe;
 
-        private Naming(List<Pattern> includes, List<Pattern> excludes,
-                       List<Pattern> failsafeIncludes, List<Pattern> failsafeExcludes, boolean failsafe) {
-            this.includes = includes;
-            this.excludes = excludes;
-            this.failsafeIncludes = failsafeIncludes;
-            this.failsafeExcludes = failsafeExcludes;
+        private Naming(List<Run> runs, List<Pattern> failsafePatterns, boolean failsafe) {
+            this.runs = runs;
+            this.failsafePatterns = failsafePatterns;
             this.failsafe = failsafe;
         }
 
         static Naming of(MavenProject project) {
             Plugin surefire = plugin(project, SUREFIRE);
             Plugin failsafe = plugin(project, FAILSAFE);
-            return new Naming(
-                    patterns(includesOf(surefire, SUREFIRE_INCLUDES)),
-                    patterns(excludesOf(surefire)),
-                    patterns(includesOf(failsafe, FAILSAFE_INCLUDES)),
-                    patterns(excludesOf(failsafe)),
-                    failsafe != null);
+
+            List<Run> runs = new ArrayList<>();
+            // Surefire runs in every build, also when the pom does not declare it
+            runs.add(Run.of(includesOf(surefire), excludesOf(surefire), SUREFIRE_INCLUDES));
+            runs.addAll(executionRuns(surefire, SUREFIRE_INCLUDES));
+            if (failsafe != null) {
+                runs.add(Run.of(includesOf(failsafe), excludesOf(failsafe), FAILSAFE_INCLUDES));
+                runs.addAll(executionRuns(failsafe, FAILSAFE_INCLUDES));
+            }
+            return new Naming(runs, patterns(FAILSAFE_INCLUDES), failsafe != null);
+        }
+
+        // an execution that sets its own includes or excludes replaces the ones of the plugin for
+        // that run, and the other runs keep theirs
+        private static List<Run> executionRuns(Plugin plugin, List<String> defaultIncludes) {
+            List<Run> runs = new ArrayList<>();
+            if (plugin == null || plugin.getExecutions() == null) return runs;
+            for (PluginExecution execution : plugin.getExecutions()) {
+                List<String> includes = values(execution.getConfiguration(), "includes", "include");
+                List<String> excludes = values(execution.getConfiguration(), "excludes", "exclude");
+                runs.add(Run.of(includes.isEmpty() ? includesOf(plugin) : includes,
+                        excludes.isEmpty() ? excludesOf(plugin) : excludes,
+                        defaultIncludes));
+            }
+            return runs;
         }
 
         boolean runs(String classPath) {
-            if (matches(includes, classPath) && !matches(excludes, classPath)) return true;
-            return failsafe && matches(failsafeIncludes, classPath) && !matches(failsafeExcludes, classPath);
+            for (Run run : runs) {
+                if (run.runs(classPath)) return true;
+            }
+            return false;
         }
 
         String reason(String classPath) {
-            if (matches(failsafeIncludes, classPath) && !failsafe) {
+            if (matches(failsafePatterns, classPath) && !failsafe) {
                 return "its name is one the Failsafe plugin runs, and the build has no Failsafe plugin";
             }
-            return "its name matches no include of Surefire and none of Failsafe";
+            return "its name matches no include of a test run of Surefire or Failsafe";
+        }
+
+        // one test run: its own includes and excludes, with the default names when it sets none
+        static final class Run {
+
+            private final List<Pattern> includes;
+            private final List<Pattern> excludes;
+
+            private Run(List<Pattern> includes, List<Pattern> excludes) {
+                this.includes = includes;
+                this.excludes = excludes;
+            }
+
+            static Run of(List<String> includes, List<String> excludes, List<String> defaultIncludes) {
+                return new Run(patterns(includes.isEmpty() ? defaultIncludes : includes), patterns(excludes));
+            }
+
+            boolean runs(String classPath) {
+                return matches(includes, classPath) && !matches(excludes, classPath);
+            }
         }
 
         private static boolean matches(List<Pattern> patterns, String classPath) {
@@ -197,26 +234,12 @@ public class TestNamingValidator implements HygieneValidator {
             return null;
         }
 
-        private static List<String> includesOf(Plugin plugin, List<String> defaults) {
-            List<String> configured = values(plugin, "includes", "include");
-            return configured.isEmpty() ? defaults : configured;
+        private static List<String> includesOf(Plugin plugin) {
+            return values(plugin == null ? null : plugin.getConfiguration(), "includes", "include");
         }
 
         private static List<String> excludesOf(Plugin plugin) {
-            return values(plugin, "excludes", "exclude");
-        }
-
-        // the plugin's own configuration and the configuration of each execution, because a second
-        // test run or the Failsafe setup often keeps its includes there
-        private static List<String> values(Plugin plugin, String container, String element) {
-            if (plugin == null) return List.of();
-            List<String> values = new ArrayList<>(values(plugin.getConfiguration(), container, element));
-            if (plugin.getExecutions() != null) {
-                for (PluginExecution execution : plugin.getExecutions()) {
-                    values.addAll(values(execution.getConfiguration(), container, element));
-                }
-            }
-            return values;
+            return values(plugin == null ? null : plugin.getConfiguration(), "excludes", "exclude");
         }
 
         private static List<String> values(Object configuration, String container, String element) {

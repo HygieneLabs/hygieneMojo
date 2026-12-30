@@ -86,6 +86,7 @@ nav:
           - rules/HM-BLD-001.md
           - rules/HM-BLD-002.md
           - rules/HM-BLD-003.md
+          - rules/HM-BLD-004.md
           - rules/HM-SCM-001.md
           - rules/HM-SCM-002.md
       - Database migrations:
