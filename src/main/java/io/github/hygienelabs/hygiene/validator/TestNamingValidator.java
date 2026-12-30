@@ -5,6 +5,7 @@ import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
@@ -44,29 +45,47 @@ public class TestNamingValidator implements HygieneValidator {
 
         Naming naming = Naming.of(context.getProject());
         List<Finding> findings = new ArrayList<>();
-        scanTestDirectory(context.getProjectRoot(), context.getProjectRoot(), naming, findings, context);
+        for (File sourceRoot : testSourceRoots(context)) {
+            scanTestDirectory(context.getProjectRoot(), sourceRoot, sourceRoot, naming, findings, context);
+        }
         return List.copyOf(findings);
     }
 
-    private void scanTestDirectory(File projectRoot, File directory, Naming naming,
+    // every module checks its own test folders with its own plugins, so a reactor root does not
+    // report the classes of its modules, and a class is not reported twice
+    private static List<File> testSourceRoots(ValidationContext context) {
+        List<File> roots = new ArrayList<>();
+        if (context.getProject() != null && context.getProject().getTestCompileSourceRoots() != null) {
+            for (String root : context.getProject().getTestCompileSourceRoots()) {
+                File directory = new File(root);
+                if (directory.isDirectory()) roots.add(directory);
+            }
+        }
+        if (roots.isEmpty()) {
+            File standard = new File(context.getProjectRoot(), "src/test/java");
+            if (standard.isDirectory()) roots.add(standard);
+        }
+        return roots;
+    }
+
+    private void scanTestDirectory(File projectRoot, File sourceRoot, File directory, Naming naming,
                                    List<Finding> findings, ValidationContext context) {
         File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if (entries == null) return;
 
-        boolean inTestTree = ValidatorFileUtils.isTestSourceDirectory(projectRoot, directory);
         for (File entry : entries) {
             if (entry.isDirectory()) {
                 if (ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
-                scanTestDirectory(projectRoot, entry, naming, findings, context);
-            } else if (inTestTree && ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)) {
-                checkFile(projectRoot, entry, naming, findings);
+                scanTestDirectory(projectRoot, sourceRoot, entry, naming, findings, context);
+            } else if (ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)) {
+                checkFile(projectRoot, sourceRoot, entry, naming, findings);
             }
         }
     }
 
-    private void checkFile(File projectRoot, File file, Naming naming, List<Finding> findings) {
+    private void checkFile(File projectRoot, File sourceRoot, File file, Naming naming, List<Finding> findings) {
         String className = file.getName().substring(0, file.getName().length() - ".java".length());
-        String classPath = classPath(projectRoot, file);
+        String classPath = ValidatorFileUtils.relativePath(sourceRoot, file);
         if (naming.runs(classPath)) return;
 
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
@@ -80,16 +99,6 @@ public class TestNamingValidator implements HygieneValidator {
                         + " is never run by the build: " + naming.reason(classPath),
                 "HM-BLD-004",
                 FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), declarationLine(lines))));
-    }
-
-    // the path Surefire compares with, relative to the test source directory, for example shop/OrderTest.java
-    private static String classPath(File projectRoot, File file) {
-        String relative = ValidatorFileUtils.relativePath(projectRoot, file);
-        String marker = "/src/test/";
-        int testDirectory = relative.indexOf(marker);
-        if (testDirectory < 0) return file.getName();
-        int languageDirectory = relative.indexOf('/', testDirectory + marker.length());
-        return languageDirectory < 0 ? file.getName() : relative.substring(languageDirectory + 1);
     }
 
     private static int declarationLine(List<String> lines) {
@@ -197,9 +206,22 @@ public class TestNamingValidator implements HygieneValidator {
             return values(plugin, "excludes", "exclude");
         }
 
+        // the plugin's own configuration and the configuration of each execution, because a second
+        // test run or the Failsafe setup often keeps its includes there
         private static List<String> values(Plugin plugin, String container, String element) {
-            if (plugin == null || !(plugin.getConfiguration() instanceof Xpp3Dom configuration)) return List.of();
-            Xpp3Dom child = configuration.getChild(container);
+            if (plugin == null) return List.of();
+            List<String> values = new ArrayList<>(values(plugin.getConfiguration(), container, element));
+            if (plugin.getExecutions() != null) {
+                for (PluginExecution execution : plugin.getExecutions()) {
+                    values.addAll(values(execution.getConfiguration(), container, element));
+                }
+            }
+            return values;
+        }
+
+        private static List<String> values(Object configuration, String container, String element) {
+            if (!(configuration instanceof Xpp3Dom dom)) return List.of();
+            Xpp3Dom child = dom.getChild(container);
             if (child == null) return List.of();
             List<String> values = new ArrayList<>();
             for (Xpp3Dom entry : child.getChildren(element)) {

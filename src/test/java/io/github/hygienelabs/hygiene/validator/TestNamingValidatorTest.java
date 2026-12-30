@@ -4,6 +4,7 @@ import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.HygieneConfiguration;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,14 @@ class TestNamingValidatorTest {
 
     private List<Finding> check(MavenProject project) {
         return validator.validate(context(project, enabled()));
+    }
+
+    private static Plugin plugin(MavenProject project, String artifactId) {
+        if (project.getBuild() == null) project.getModel().setBuild(new Build());
+        Plugin plugin = new Plugin();
+        plugin.setArtifactId(artifactId);
+        project.getBuild().addPlugin(plugin);
+        return plugin;
     }
 
     private static void plugin(MavenProject project, String artifactId, String include, String exclude) {
@@ -141,6 +150,71 @@ class TestNamingValidatorTest {
         plugin(project, "maven-surefire-plugin", null, "**/*Test.java");
 
         assertThat(check(project)).hasSize(1);
+    }
+
+    // the reviewer's case: an include with a folder matches the path inside the test source root,
+    // not just the file name
+    @Test
+    void anIncludeWithAFolderMatchesThePathInTheTestSourceRoot() throws Exception {
+        write(root, "src/test/java/shop/unit/PaymentCheck.java", "class PaymentCheck { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "**/unit/**/*.java", null);
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    @Test
+    void anExcludeWithAFolderMatchesThePathInTheTestSourceRoot() throws Exception {
+        write(root, "src/test/java/shop/slow/PaymentTest.java", "class PaymentTest { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", null, "**/slow/**");
+
+        List<Finding> findings = check(project);
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).message()).contains("PaymentTest.java");
+    }
+
+    @Test
+    void includesInAnExecutionCount() throws Exception {
+        write(root, "src/test/java/shop/PaymentCheck.java", "class PaymentCheck { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        Plugin plugin = plugin(project, "maven-surefire-plugin");
+        PluginExecution execution = new PluginExecution();
+        execution.setId("second-run");
+        Xpp3Dom configuration = new Xpp3Dom("configuration");
+        Xpp3Dom includes = new Xpp3Dom("includes");
+        Xpp3Dom entry = new Xpp3Dom("include");
+        entry.setValue("**/*Check.java");
+        includes.addChild(entry);
+        configuration.addChild(includes);
+        execution.setConfiguration(configuration);
+        plugin.addExecution(execution);
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    // a module checks its own test folders, so a class of another module is not reported here
+    @Test
+    void onlyTheTestSourceRootsOfTheProjectAreScanned() throws Exception {
+        write(root, "module-a/src/test/java/shop/PaymentTest.java", "class PaymentTest { " + TEST_METHOD + " }");
+        write(root, "module-b/src/test/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        project.addTestCompileSourceRoot(root.resolve("module-a/src/test/java").toString());
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    @Test
+    void aClassIsReportedOnceInItsOwnModule() throws Exception {
+        write(root, "module-a/src/test/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        project.addTestCompileSourceRoot(root.resolve("module-a/src/test/java").toString());
+
+        List<Finding> findings = check(project);
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).message()).contains("module-a/src/test/java/shop/PaymentTest1.java");
     }
 
     @Test
