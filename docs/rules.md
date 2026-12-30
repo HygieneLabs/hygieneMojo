@@ -43,9 +43,10 @@ The goal does not inspect a Maven project and reads no data from the network. In
 | [`HM-SRC-002`](rules/HM-SRC-002.md) | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
 | [`HM-SRC-003`](rules/HM-SRC-003.md) | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
 | [`HM-SRC-006`](rules/HM-SRC-006.md) | ExistingHelperValidator | INFO | a new helper method is not already in a library of the project (opt-in) |
-| [`HM-BLD-001`](rules/HM-BLD-001.md) | JavaVersionConsistencyValidator | WARNING / INFO | `maven.compiler.source/target/release` and `java.version` agree (INFO when none of them is set) |
+| [`HM-BLD-001`](rules/HM-BLD-001.md) | JavaVersionConsistencyValidator | WARNING / INFO | `maven.compiler.source/target/release` and `java.version` agree (INFO when none of them is set), and the Dockerfile does not name an older Java |
 | [`HM-BLD-002`](rules/HM-BLD-002.md) | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
 | [`HM-BLD-003`](rules/HM-BLD-003.md) | BuildRecorder | ERROR / WARNING | no Maven plugin does something during the build that isn't in `hygiene-build.json` (opt-in) |
+| [`HM-BLD-004`](rules/HM-BLD-004.md) | TestNamingValidator | WARNING | no test class is skipped by the build because of its name (opt-in) |
 | [`HM-SCM-001`](rules/HM-SCM-001.md) | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
 | [`HM-SCM-002`](rules/HM-SCM-002.md) | CompareMojo | WARNING | commits of the type `docs` or `style` leave the compiled code the same (goal [`compare`](compare.md)) |
 | [`HM-GOV-001`](rules/HM-GOV-001.md) | FileExistenceValidator | WARNING | a README exists in the project root |

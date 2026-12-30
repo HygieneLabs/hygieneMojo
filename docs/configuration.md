@@ -51,6 +51,7 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `maxFileSizeMb` | `hygiene.maxFileSizeMb` | `10` | large-file threshold |
 | `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
 | `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
+| `checkTestNaming` | `hygiene.checkTestNaming` | `false` | report test classes that the build never runs because of their name |
 | `checkExistingHelpers` | `hygiene.checkExistingHelpers` | `false` | report new methods that a library of the project already has |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |
 | `suppressWarningsLimit` | `hygiene.suppressWarningsLimit` | unset | maximum `@SuppressWarnings` annotations before a WARNING |

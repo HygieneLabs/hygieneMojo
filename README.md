@@ -92,6 +92,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Secrets and sensitive files | `HM-SEC-001` to `003` | passwords, API keys, tokens, private keys, `.env` files | on |
 | Dependencies and plugins | `HM-DEP-001` to `005` | SNAPSHOTs, version ranges, duplicates, wrong test scope, unpinned plugins | on |
 | Repository and build | `HM-GOV-001` to `003`, `HM-GOV-006`, `HM-BLD-001`, `HM-BLD-002`, `HM-SRC-001` | missing README, LICENSE or `.gitignore` patterns, a README that shows an old version, large files, Java version mismatch, merge conflicts | on |
+| Tests | `HM-BLD-004` | test classes that the build never runs because of their name | `checkTestNaming` |
 | Secrets in the history | `HM-SEC-004` | secrets that a later commit removed | `scanCommitHistory` |
 | Vulnerabilities | `HM-VLN-*` | known vulnerabilities and malicious packages | `checkVulnerabilities` |
 | Licenses | `HM-LIC-*` | denied, unknown or missing licenses | `validateLicenses` |
