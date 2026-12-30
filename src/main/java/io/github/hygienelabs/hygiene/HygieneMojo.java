@@ -40,6 +40,7 @@ import io.github.hygienelabs.hygiene.validator.SensitiveFileValidator;
 import io.github.hygienelabs.hygiene.validator.SnapshotDependencyValidator;
 import io.github.hygienelabs.hygiene.validator.SourceSuppressionValidator;
 import io.github.hygienelabs.hygiene.validator.SystemOutValidator;
+import io.github.hygienelabs.hygiene.validator.TestNamingValidator;
 import io.github.hygienelabs.hygiene.validator.TodoCommentValidator;
 import io.github.hygienelabs.hygiene.validator.ValidationScope;
 import io.github.hygienelabs.hygiene.validator.ValidatorFileUtils;
@@ -328,6 +329,12 @@ public class HygieneMojo extends AbstractMojo {
     private boolean checkTodos;
 
     /**
+     * Report test classes that the build never runs because of their name.
+     */
+    @Parameter(property = "hygiene.checkTestNaming", defaultValue = "false")
+    private boolean checkTestNaming;
+
+    /**
      * Maximum @SuppressWarnings annotations before a WARNING.
      */
     @Parameter(property = "hygiene.suppressWarningsLimit")
@@ -568,6 +575,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setValidateSbom(validateSbom);
         cfg.setCheckSystemOut(checkSystemOut);
         cfg.setCheckTodos(checkTodos);
+        cfg.setCheckTestNaming(checkTestNaming);
         cfg.setSuppressWarningsLimit(suppressWarningsLimit);
         cfg.setNoSonarLimit(noSonarLimit);
         cfg.setDisabledTestsLimit(disabledTestsLimit);
@@ -606,7 +614,8 @@ public class HygieneMojo extends AbstractMojo {
                 new ExistingHelperValidator(),
                 new LookAlikeLetterValidator(),
                 new AgentConfigValidator(),
-                new ReadmeVersionValidator()
+                new ReadmeVersionValidator(),
+                new TestNamingValidator()
         );
     }
 

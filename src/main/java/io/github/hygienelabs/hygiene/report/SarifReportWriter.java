@@ -58,6 +58,7 @@ public final class SarifReportWriter {
             Map.entry("HM-BLD-001", new Rule("JavaVersionMismatch", "Inconsistent Java version properties", Severity.WARNING)),
             Map.entry("HM-BLD-002", new Rule("LargeFile", "Large file committed to the repository", Severity.WARNING)),
             Map.entry("HM-BLD-003", new Rule("NewPluginBehaviour", "Plugin does something new during the build", Severity.ERROR)),
+            Map.entry("HM-BLD-004", new Rule("TestClassNotRun", "Test class that the build never runs", Severity.WARNING)),
             Map.entry("HM-LIC-001", new Rule("NoLicense", "Dependency has no license declared", Severity.WARNING)),
             Map.entry("HM-LIC-002", new Rule("DeniedLicense", "Dependency uses a denied license", Severity.ERROR)),
             Map.entry("HM-LIC-003", new Rule("UnknownLicense", "Dependency license is unknown or not in the allowed list", Severity.WARNING)),
