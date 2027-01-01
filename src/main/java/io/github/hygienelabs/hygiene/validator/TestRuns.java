@@ -129,6 +129,10 @@ final class TestRuns {
             for (String value : positive) {
                 readable = readable && isReadable(value);
             }
+            // only exclusions were given, so every other class runs
+            if (positive.isEmpty()) {
+                positive.add("**");
+            }
 
             return new Run(patterns(positive), patterns(negative), readable);
         }
@@ -158,6 +162,10 @@ final class TestRuns {
         List<Pattern> patterns = new ArrayList<>();
         for (String glob : globs) {
             String value = glob.strip();
+            // an include without a folder is looked up in every package
+            if (!value.startsWith("**/")) {
+                value = "**/" + value;
+            }
             patterns.add(ant(value));
             // an include of a class file picks the class, so its source file is run as well
             if (value.endsWith(CLASS_SUFFIX)) {
