@@ -365,4 +365,22 @@ class TestNamingValidatorTest {
 
         assertThat(check(project)).isEmpty();
     }
+
+    @Test
+    void aRunWithOnlyExclusionsRunsEveryOtherClass() throws Exception {
+        write(root, "src/test/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "!**/Slow*.java", null);
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    @Test
+    void anIncludeWithoutAFolderIsFoundInEveryPackage() throws Exception {
+        write(root, "src/test/java/shop/PayCheck.java", "class PayCheck { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "PayCheck.java", null);
+
+        assertThat(check(project)).isEmpty();
+    }
 }
