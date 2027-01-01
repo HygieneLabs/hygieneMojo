@@ -47,6 +47,64 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void doubleQuotedPasswordKeyIsError() throws Exception {
+        write(root, "login.py", "login = {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\",\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location())
+                    .isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
+    void singleQuotedPasswordKeyIsError() throws Exception {
+        write(root, "login.py", "login = {\n    'user': 'app',\n    'password': 'hunter2hunter2',\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
+    void quotedPasswordFromEnvIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"password\": os.environ[\"DB_PASSWORD\"],\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void quotedPasswordPlaceholderIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"password\": \"password\",\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void quotedApiKeyPlaceholderIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"API_KEY\": \"<API_KEY>\",\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void passwordContainingSingleBracketIsError() throws Exception {
+        write(root, "login.py", "login = {\n    'user': 'app',\n    'password': 'Hunter2<Winter9',\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("Hunter2<Winter9");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
     void jsonPasswordIsError() throws Exception {
         write(root, "src/main/resources/config.json",
                 "{\n  \"db\": {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\"\n  }\n}\n");

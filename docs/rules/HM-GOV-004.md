@@ -2,7 +2,7 @@
 
 **Severity:** WARNING · **Default:** off, turn it on with `-Dhygiene.validateSbom=true` · **Validator:** `SbomExistenceValidator`
 
-The build output has no SBOM, the list of all components in your software. The rule looks for `bom.json`, `bom.xml`, `sbom.json` and `sbom.xml` in `target`, and in `target/classes/META-INF/sbom`.
+The build output has no SBOM, the list of all components in your software. The rule looks for `bom.json`, `bom.xml`, `sbom.json` and `sbom.xml` in the build directory (`target` by default, or the directory configured with `<directory>` in the pom), and in `classes/META-INF/sbom` and `site` inside it. It also finds the `*.spdx.json` files of the SPDX Maven plugin.
 
 ## Why it matters
 

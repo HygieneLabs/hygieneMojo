@@ -53,6 +53,7 @@ public final class SarifReportWriter {
             Map.entry("HM-SEC-002", new Rule("HighEntropyString", "High-entropy string, possible secret", Severity.WARNING)),
             Map.entry("HM-SEC-003", new Rule("UnignoredSensitiveFile", "Sensitive file is committed or not excluded by .gitignore", Severity.ERROR)),
             Map.entry("HM-SEC-004", new Rule("SecretInHistory", "Secret in a commit of this branch, removed later", Severity.ERROR)),
+            Map.entry("HM-SEC-005", new Rule("PaymentData", "Credit card number or IBAN in the repository", Severity.WARNING)),
             Map.entry("HM-SRC-001", new Rule("MergeConflictMarker", "Unresolved merge conflict marker", Severity.ERROR)),
             Map.entry("HM-SRC-002", new Rule("ConsoleOutput", "Console output instead of a logger", Severity.WARNING)),
             Map.entry("HM-SRC-003", new Rule("TodoComments", "TODO/FIXME comments", Severity.INFO)),

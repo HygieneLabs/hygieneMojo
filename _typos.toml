@@ -16,3 +16,6 @@ intoto = "intoto"
 testng = "testng"
 # Pay<U+200B>ment
 ment = "ment"
+# country codes of IBANs
+ba = "ba"
+fo = "fo"

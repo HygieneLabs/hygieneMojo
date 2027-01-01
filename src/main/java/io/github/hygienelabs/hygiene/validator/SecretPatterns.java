@@ -193,13 +193,13 @@ final class SecretPatterns {
                     Pattern.compile("(?i)(" + keys + ")['\"]\\s*:\\s*(['\"])([^'\"]*)\\2"),
                     Pattern.compile("(?![<`$])[^\\s'\"{}]{" + minLength + ",}"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
-                    Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
+                    Pattern.compile("(?i)(" + keys + ")['\"]?\\s*(:=|[:=])$"),
                     // a call that takes a password as its argument: setPassword("x"), builder.password("x"),
                     // withPassword("x"), set_password("x") in python. not a constructor, new Password("x")
                     keys.startsWith(PASSWORD_KEYS)
                             ? Pattern.compile("(?i)(^|[.\\s])(?<!new\\s)((set|with)_?)?(" + PASSWORD_KEYS + ")\\s*\\($")
                             : null,
-                    Pattern.compile("^(?!\\$)[^\\s'\"{}]{" + minLength + ",}"),
+                    Pattern.compile("^(?!\\$|<[^<>]*>$)[^\\s'\"{}]{" + minLength + ",}"),
                     // "jdbc:h2:mem?user=sa&password=x"
                     Pattern.compile("(?i)(" + keys + ")=([a-z0-9][^\\s'\"${}&;]{" + (minLength - 1) + ",})"));
         }

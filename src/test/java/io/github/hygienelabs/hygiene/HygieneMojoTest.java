@@ -77,6 +77,20 @@ class HygieneMojoTest {
     }
 
     @Test
+    void paymentDataIsReportedOnlyWhenCheckPaymentDataIsSet() throws Exception {
+        cleanProject();
+        write(root, "src/test/resources/cards.csv", "name,card\nAnna,4539148803436467\n");
+
+        mojo.execute();
+        assertThat(report()).doesNotContain("HM-SEC-005");
+
+        set("checkPaymentData", true);
+        mojo.execute();
+        assertThat(report()).contains("HM-SEC-005", "src/test/resources/cards.csv", "ending in 6467")
+                .doesNotContain("4539148803436467");
+    }
+
+    @Test
     void errorFindingFailsBuild() throws Exception {
         cleanProject();
         project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
@@ -145,7 +159,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(27)
+                .hasSize(28)
                 .doesNotHaveDuplicates();
     }
 
@@ -315,7 +329,7 @@ class HygieneMojoTest {
                         "MergeConflictValidator", "TodoCommentValidator", "SourceSuppressionValidator", "SystemOutValidator",
                         "ConventionalCommitValidator", "SbomExistenceValidator", "CommitHistoryValidator",
                         "MigrationValidator", "HiddenCharacterValidator", "LookAlikeLetterValidator", "AgentConfigValidator",
-                        "ReadmeVersionValidator", "AgentCommandsValidator");
+                        "ReadmeVersionValidator", "AgentCommandsValidator", "PaymentDataValidator");
     }
 
     @Test

@@ -68,6 +68,76 @@ class JavaVersionConsistencyValidatorTest {
     }
 
     @Test
+    void aJavaVersionFromAnArgDefaultIsRead() throws Exception {
+        write(root, "Dockerfile", "ARG JAVA_VERSION=17\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement().satisfies(finding -> {
+            assertThat(finding.message()).contains("Java 17").contains("Java 21");
+            assertThat(finding.location().filePath()).isEqualTo("Dockerfile");
+        });
+
+        write(root, "Dockerfile", "ARG JAVA_VERSION=21\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+
+        write(root, "Dockerfile", "ARG JAVA_VERSION\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void aQuotedArgDefaultIsRead() throws Exception {
+        write(root, "Dockerfile", "ARG JAVA_VERSION=\"17\"\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 17"));
+    }
+
+    @Test
+    void anArgDefaultCanUseAnEarlierArg() throws Exception {
+        write(
+                root,
+                "Dockerfile",
+                "ARG JAVA_VERSION=17\nARG BASE_IMAGE=eclipse-temurin:${JAVA_VERSION}-jre\nFROM ${BASE_IMAGE}\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 17"));
+    }
+
+    @Test
+    void adoptOpenJdkInTheImageNameIsJava11() throws Exception {
+        write(root, "Dockerfile", "FROM adoptopenjdk-11:1.2\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 11"));
+    }
+
+    @Test
+    void aDistrolessJavaVersionInTheImageNameIsRead() throws Exception {
+        write(root, "Dockerfile", "FROM gcr.io/distroless/java17-debian12\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("Java 17").contains("Java 21"));
+
+        write(root, "Dockerfile", "FROM gcr.io/distroless/java21-debian12\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void dockerfilesUnderSrcMainDockerAreRead() throws Exception {
+        write(root, "src/main/docker/Dockerfile.jvm", "FROM eclipse-temurin:17-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement().satisfies(finding -> {
+            assertThat(finding.message()).contains("Java 17").contains("src/main/docker/Dockerfile.jvm");
+            assertThat(finding.location().filePath()).isEqualTo("src/main/docker/Dockerfile.jvm");
+        });
+
+        write(root, "src/main/docker/Dockerfile.jvm", "FROM eclipse-temurin:21-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void alpineAndOracleLinuxTagsGiveNoWrongVersion() throws Exception {
+        write(root, "Dockerfile", "FROM eclipse-temurin:21-jre-alpine3.19\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+
+        write(root, "Dockerfile", "FROM ghcr.io/graalvm/graalvm-community:ol8-java17-22.3.3\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
     void anImageOfTheSameOrANewerVersionIsLeftAlone() throws Exception {
         write(root, "Dockerfile", "FROM amazoncorretto:21-alpine\n");
         assertThat(run("maven.compiler.release", "21")).isEmpty();
@@ -358,6 +428,17 @@ class JavaVersionConsistencyValidatorTest {
         assertThat(run("java.version", "17", "maven.compiler.source", "21", "maven.compiler.target", "21"))
                 .hasSize(2)
                 .allSatisfy(f -> assertThat(f.message()).contains("java.version=17"));
+    }
+
+    @Test
+    void javaVersionDisagreeingWithReleaseIsWarning() {
+        assertThat(run("java.version", "17", "maven.compiler.release", "21"))
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.severity()).isEqualTo(Severity.WARNING);
+                    assertThat(f.message()).contains("java.version=17", "maven.compiler.release=21");
+                });
+        assertThat(run("java.version", "1.8", "maven.compiler.release", "8")).isEmpty();
     }
 
     @Test

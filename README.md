@@ -93,6 +93,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Dependencies and plugins | `HM-DEP-001` to `005` | SNAPSHOTs, version ranges, duplicates, wrong test scope, unpinned plugins | on |
 | Repository and build | `HM-GOV-001` to `003`, `HM-GOV-006`, `HM-BLD-001`, `HM-BLD-002`, `HM-SRC-001` | missing README, LICENSE or `.gitignore` patterns, a README that shows an old version, large files, Java version mismatch, merge conflicts | on |
 | Secrets in the history | `HM-SEC-004` | secrets that a later commit removed | `scanCommitHistory` |
+| Payment data | `HM-SEC-005` | credit card numbers and IBANs, also in test resources | `checkPaymentData` |
 | Vulnerabilities | `HM-VLN-*` | known vulnerabilities and malicious packages | `checkVulnerabilities` |
 | Licenses | `HM-LIC-*` | denied, unknown or missing licenses | `validateLicenses` |
 | SBOM | `HM-GOV-004`, `005`, `007` | missing or empty SBOM, libraries in the jar that it doesn't list | `validateSbom` |
@@ -104,7 +105,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Console output and TODOs | `HM-SRC-002`, `003` | `System.out` in main sources, too many TODO comments | `checkSystemOut`, `checkTodos` |
 | Switched-off warnings | `HM-SRC-005` | more `@SuppressWarnings`, `NOSONAR` or disabled tests than you allow | `suppressWarningsLimit`, `noSonarLimit`, `disabledTestsLimit` |
 
-The last column says whether the check is on by default, or which setting turns it on. `HM-BLD-003`, `HM-GOV-006`, `HM-GOV-007`, `HM-SCM-002` and `HM-SRC-005` to `HM-SRC-007` come with 0.9.0. [docs/rules.md](docs/rules.md) lists every rule with its severity and explains how the checks decide.
+The last column says whether the check is on by default, or which setting turns it on. `HM-BLD-003`, `HM-GOV-006`, `HM-GOV-007`, `HM-SCM-002`, `HM-SEC-005` and `HM-SRC-005` to `HM-SRC-007` come with 0.9.0. [docs/rules.md](docs/rules.md) lists every rule with its severity and explains how the checks decide.
 
 ## Configuration
 
@@ -171,6 +172,7 @@ The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a 
 | [Compare the compiled code](docs/compare.md) | proof that a change is only comments or formatting |
 | [Existing projects](docs/existing-projects.md) | baseline mode and waivers |
 | [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, the GitHub Action, the job summary, pull request checks, multi-module builds |
+| [Troubleshooting](docs/troubleshooting.md) | common problems and how to fix them |
 | [Custom rules](docs/custom-rules.md) | write your own rule in Java |
 | [Architecture](ARCHITECTURE.md) | the design of the plugin |
 | [Decisions](docs/decisions/index.md) | why some things are the way they are |

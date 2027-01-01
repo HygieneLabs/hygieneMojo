@@ -33,6 +33,7 @@ import io.github.hygienelabs.hygiene.validator.LicenseComplianceValidator;
 import io.github.hygienelabs.hygiene.validator.LookAlikeLetterValidator;
 import io.github.hygienelabs.hygiene.validator.MergeConflictValidator;
 import io.github.hygienelabs.hygiene.validator.MigrationValidator;
+import io.github.hygienelabs.hygiene.validator.PaymentDataValidator;
 import io.github.hygienelabs.hygiene.validator.PluginVersionPinningValidator;
 import io.github.hygienelabs.hygiene.validator.ReadmeVersionValidator;
 import io.github.hygienelabs.hygiene.validator.SbomContentValidator;
@@ -84,7 +85,7 @@ public class HygieneMojo extends AbstractMojo {
     // the findings of these depend on nothing but the line they point at. a pom finding can be caused
     // by a change somewhere else, a property for example, so those count for the whole file
     private static final Set<String> LINE_RULES = Set.of(
-            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004", "HM-SRC-007");
+            "HM-SEC-001", "HM-SEC-002", "HM-SEC-005", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004", "HM-SRC-007");
 
     // The pom supplies the Java version checked against the Dockerfile and the modules checked against .gitignore.
     private static final Set<String> POM_INPUT_RULES = Set.of("HM-BLD-001", "HM-GOV-003");
@@ -324,6 +325,12 @@ public class HygieneMojo extends AbstractMojo {
      */
     @Parameter(property = "hygiene.checkSystemOut", defaultValue = "false")
     private boolean checkSystemOut;
+
+    /**
+     * Report credit card numbers and IBANs in all text files, test resources included.
+     */
+    @Parameter(property = "hygiene.checkPaymentData", defaultValue = "false")
+    private boolean checkPaymentData;
 
     /**
      * Count TODO comments.
@@ -571,6 +578,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setProfile(PolicyProfile.parse(profile));
         cfg.setValidateSbom(validateSbom);
         cfg.setCheckSystemOut(checkSystemOut);
+        cfg.setCheckPaymentData(checkPaymentData);
         cfg.setCheckTodos(checkTodos);
         cfg.setSuppressWarningsLimit(suppressWarningsLimit);
         cfg.setNoSonarLimit(noSonarLimit);
@@ -594,6 +602,7 @@ public class HygieneMojo extends AbstractMojo {
                 new LargeFileValidator(),
                 new MergeConflictValidator(),
                 new HardcodedSecretValidator(),
+                new PaymentDataValidator(),
                 new SensitiveFileValidator(),
                 new GitignoreValidator(),
                 new SystemOutValidator(),

@@ -50,6 +50,7 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `githubStepSummary` | `hygiene.githubStepSummary` | `false` | append the findings as a Markdown table to the GitHub Actions job summary |
 | `maxFileSizeMb` | `hygiene.maxFileSizeMb` | `10` | large-file threshold |
 | `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
+| `checkPaymentData` | `hygiene.checkPaymentData` | `false` | report credit card numbers and IBANs in all text files, test resources included |
 | `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
 | `checkExistingHelpers` | `hygiene.checkExistingHelpers` | `false` | report new methods that a library of the project already has |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |

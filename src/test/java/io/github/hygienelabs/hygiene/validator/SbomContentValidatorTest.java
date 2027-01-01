@@ -68,6 +68,18 @@ class SbomContentValidatorTest {
     }
 
     @Test
+    void theFinishedJarIsFoundInAConfiguredBuildDirectory() throws Exception {
+        project.getBuild().setDirectory(root.resolve("out").toString());
+        Files.createDirectories(root.resolve("out"));
+        Files.write(
+                root.resolve("out/demo-1.0.0.jar"),
+                jar("BOOT-INF/lib/cache-2.1.0.jar", library("com.example", "cache", "2.1.0")));
+        write(root, "out/bom.json", "{\"bomFormat\":\"CycloneDX\",\"components\":[" + PARSER + "]}");
+
+        assertThat(messages()).anyMatch(message -> message.contains("cache") && message.contains("out/bom.json"));
+    }
+
+    @Test
     void aLibraryThatTheSbomDoesNotListIsReported() throws Exception {
         build("demo-1.0.0.jar", jar(
                 properties("com.example", "parser"), "version=1.4.0",
@@ -274,5 +286,13 @@ class SbomContentValidatorTest {
             assertThat(finding.severity()).isEqualTo(Severity.INFO);
             assertThat(finding.message()).contains("demo-1.0.0.jar", "could not be read");
         });
+    }
+
+    @Test
+    void anSpdxSbomIsSkippedInsteadOfReported() throws Exception {
+        build("demo-1.0.0.jar", library("com.example", "parser", "1.4.0"));
+        write(root, "target/site/com.example_demo-1.0.0.spdx.json", "{\"packages\":[{\"name\":\"demo\"}]}");
+
+        assertThat(findings()).isEmpty();
     }
 }

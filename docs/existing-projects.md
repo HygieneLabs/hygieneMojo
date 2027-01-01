@@ -9,7 +9,7 @@ mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 ```
 
 - Changed means different from the merge base with `baselineBranch`, including uncommitted and untracked files. `origin/<branch>` is used when there is no local branch.
-- Secrets (`HM-SEC-001`, `HM-SEC-002`), conflict markers (`HM-SRC-001`), console output (`HM-SRC-002`), hidden characters (`HM-SRC-004`) and look-alike letters (`HM-SRC-007`) are compared by line. An old password in a file you edited is not reported.
+- Secrets (`HM-SEC-001`, `HM-SEC-002`), payment data (`HM-SEC-005`), conflict markers (`HM-SRC-001`), console output (`HM-SRC-002`), hidden characters (`HM-SRC-004`) and look-alike letters (`HM-SRC-007`) are compared by line. An old password in a file you edited is not reported.
 - All other findings are compared by file. A finding in a `pom.xml` can come from a line somewhere else, such as a property.
 - A change to the project's pom or a parent pom in the repository also counts for the Dockerfile Java version check (`HM-BLD-001`) and the `.gitignore` check (`HM-GOV-003`). For example, raising the Java version in the parent pom can leave a module's Dockerfile on an older version.
 - Findings that don't belong to a file (a missing README, the TODO count of `HM-SRC-003`) are always reported. So are known vulnerabilities (`HM-VLN-001`), because they can be published against a `pom.xml` nobody touched.

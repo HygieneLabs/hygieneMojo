@@ -24,6 +24,7 @@ The goal does not inspect a Maven project and reads no data from the network. In
 | [`HM-SEC-002`](rules/HM-SEC-002.md) | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
 | [`HM-SEC-003`](rules/HM-SEC-003.md) | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
 | [`HM-SEC-004`](rules/HM-SEC-004.md) | CommitHistoryValidator | ERROR | no commit of this branch added a secret that was removed later (opt-in) |
+| [`HM-SEC-005`](rules/HM-SEC-005.md) | PaymentDataValidator | WARNING | no credit card numbers or IBANs in the repository, test resources included (opt-in) |
 | [`HM-VLN-001`](rules/HM-VLN-001.md) | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical, high and malicious packages (opt-in) |
 | [`HM-VLN-002`](rules/HM-VLN-002.md) | VulnerabilityCheckValidator | INFO | the vulnerability database could not be queried (opt-in) |
 | [`HM-LIC-001`](rules/HM-LIC-001.md) | LicenseComplianceValidator | WARNING | dependencies declare a license (opt-in) |
