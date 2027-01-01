@@ -36,10 +36,16 @@ public final class GitDiff {
         }
     }
 
-    // the answer for the whole repository, kept for the other modules. for a large difference git needs seconds.
-    // a module can load the plugin with its own class loader, so only jdk types are kept
+    /**
+     * The changes in the repository of a module since the baseline branch. The answer is kept for the other
+     * modules of the build, because git needs seconds for a large difference.
+     *
+     * @param context the module being checked
+     * @return the changes, or empty when git could not tell
+     */
     @SuppressWarnings("unchecked")
-    static Optional<Changes> shared(ValidationContext context) {
+    public static Optional<Changes> shared(ValidationContext context) {
+        // a module can load the plugin with its own class loader, so only jdk types are kept
         File repository = repository(context.getProjectRoot());
         String branch = context.getConfiguration().getBaselineBranch();
         String key = GitDiff.class.getName() + " " + branch + " " + repository;
@@ -57,7 +63,14 @@ public final class GitDiff {
 
     // the closest folder with a .git, so that git doesn't have to be asked for it
     private static File repository(File directory) {
-        for (File dir = directory.getAbsoluteFile(); dir != null; dir = dir.getParentFile()) {
+        File start;
+        try {
+            // git follows links too, a linked module can be in another repository
+            start = directory.toPath().toRealPath().toFile();
+        } catch (IOException e) {
+            start = directory.getAbsoluteFile();
+        }
+        for (File dir = start; dir != null; dir = dir.getParentFile()) {
             if (new File(dir, ".git").exists()) return dir;
         }
         return directory;
