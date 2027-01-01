@@ -11,8 +11,9 @@ public final class ProfileOverrides {
             "HM-AI-001", "HM-AI-002", "HM-AI-003",
             "HM-VLN-001", "HM-VLN-002",
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003",
-            // snapshots are a supply chain risk, and so is a plugin that does more than before
-            "HM-DEP-001", "HM-BLD-003"
+            // snapshots are a supply chain risk, and so is a plugin that does more than before or a library
+            // with code that nobody can read
+            "HM-DEP-001", "HM-DEP-006", "HM-BLD-003"
     );
 
     private ProfileOverrides() {}

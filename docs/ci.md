@@ -173,16 +173,17 @@ The badge says that the project uses the plugin. It doesn't change with the resu
 
 ## Pull request checks
 
-Two checks compare your branch with `baselineBranch`. Both are off by default.
+Three checks look at what your branch changes since `baselineBranch`. All of them are off by default.
 
 ```bash
-mvn verify -Dhygiene.scanCommitHistory=true -Dhygiene.checkMigrations=true
+mvn verify -Dhygiene.scanCommitHistory=true -Dhygiene.checkMigrations=true -Dhygiene.checkHiddenClasses=true
 ```
 
 - **`scanCommitHistory`** finds secrets that one commit added and a later one removed. They are gone from the files, but anyone can still read them in the history. Replace the credential and squash the commits before you merge.
 - **`checkMigrations`** protects [Flyway](https://documentation.red-gate.com/flyway) migrations. Flyway stores a checksum of each `V1__name.sql` it ran, so editing a merged one breaks every database that has it. The check also finds two migrations with the same version, even when the other one was merged after you created your branch. Git doesn't report that as a conflict.
+- **`checkHiddenClasses`** compares each library that the branch updates with its source jar, and reports [classes without source](rules/HM-DEP-006.md). That is useful for the pull requests of Dependabot and Renovate, which hardly anybody reads line by line.
 
-Both need the history. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`. If the branch can't be found, you get one INFO finding and the build continues.
+All three need the history. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`. If the branch can't be found, you get one INFO finding and the build continues.
 
 ## Multi-module builds
 
@@ -190,6 +191,6 @@ Declare the plugin once in the parent POM. Repository-wide checks run once at th
 
 | Runs once at the root | Runs per module |
 |-----------------------|-----------------|
-| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, hidden characters, look-alike letters, source suppressions and disabled tests, AI agent files, commits, secrets in commit history, migrations, README version, SBOM presence | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities, SBOM contents, helpers already provided by a library |
+| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, hidden characters, look-alike letters, source suppressions and disabled tests, AI agent files, commits, secrets in commit history, migrations, README version, SBOM presence, updated libraries | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities, SBOM contents, helpers already provided by a library |
 
 The root is the project Maven was started from. With `-pl` or `-rf` it is usually not part of the build, and a root pom that only lists the modules doesn't run the plugin either. The repository-wide checks don't run then, and the build logs a warning that says why.

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static io.github.hygienelabs.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,10 +97,33 @@ class ChangesSinceTest {
     }
 
     @Test
+    void writesAllOldFilesWithAName() throws Exception {
+        TestGit.git(root, "checkout", "-q", "main");
+        write(root, "pom.xml", "old\n");
+        write(root, "a b/ü/pom.xml", "old module\n");
+        write(root, "a b/not-pom.xml", "x\n");
+        TestGit.commitAll(root);
+        TestGit.git(root, "checkout", "-q", "-b", "other");
+        // one is changed, one is gone, and one is new
+        write(root, "pom.xml", "new\n");
+        Files.delete(root.resolve("a b/ü/pom.xml"));
+        write(root, "new/pom.xml", "new module\n");
+        Path old = directory.resolve("old");
+
+        assertThat(changes().writeOldFilesNamed(Set.of("pom.xml"), old)).isTrue();
+
+        assertThat(old.resolve("pom.xml")).hasContent("old");
+        assertThat(old.resolve("a b/ü/pom.xml")).hasContent("old module");
+        assertThat(old.resolve("a b/not-pom.xml")).doesNotExist();
+        assertThat(old.resolve("new")).doesNotExist();
+    }
+
+    @Test
     void saysWhenGitCannotWriteTheOldVersions() {
         ChangesSince unknownCommit = new ChangesSince(root, "0".repeat(40), changes().before(), changes().now());
 
         assertThat(unknownCommit.writeOldVersions(List.of("A.java"), directory.resolve("old"))).isFalse();
+        assertThat(unknownCommit.writeOldFilesNamed(Set.of("A.java"), directory.resolve("old"))).isFalse();
     }
 
     @Test

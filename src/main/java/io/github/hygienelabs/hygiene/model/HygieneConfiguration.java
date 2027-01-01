@@ -37,6 +37,7 @@ public final class HygieneConfiguration {
     private boolean validateSbom = false;
     private boolean checkSystemOut = false;
     private boolean checkPaymentData = false;
+    private boolean checkHiddenClasses = false;
     private boolean checkTodos = false;
     private boolean checkExistingHelpers = false;
     private Set<String> disabledRules = Set.of();
@@ -274,6 +275,14 @@ public final class HygieneConfiguration {
 
     public void setCheckPaymentData(boolean v) {
         this.checkPaymentData = v;
+    }
+
+    public boolean isCheckHiddenClasses() {
+        return checkHiddenClasses;
+    }
+
+    public void setCheckHiddenClasses(boolean v) {
+        this.checkHiddenClasses = v;
     }
 
     public boolean isCheckTodos() {

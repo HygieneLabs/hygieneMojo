@@ -26,6 +26,7 @@ import io.github.hygienelabs.hygiene.validator.GitDiff;
 import io.github.hygienelabs.hygiene.validator.GitignoreValidator;
 import io.github.hygienelabs.hygiene.validator.HardcodedSecretValidator;
 import io.github.hygienelabs.hygiene.validator.HiddenCharacterValidator;
+import io.github.hygienelabs.hygiene.validator.HiddenClassValidator;
 import io.github.hygienelabs.hygiene.validator.HygieneValidator;
 import io.github.hygienelabs.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.hygienelabs.hygiene.validator.LargeFileValidator;
@@ -56,7 +57,11 @@ import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.project.ProjectBuilder;
+import org.apache.maven.project.ProjectDependenciesResolver;
+import org.eclipse.aether.RepositorySystem;
 
+import javax.inject.Inject;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -93,7 +98,7 @@ public class HygieneMojo extends AbstractMojo {
     // a vulnerability can be published against a pom nobody touched, HM-SRC-003 summarizes the whole project,
     // and the others compare with the branch themselves
     private static final Set<String> NOT_BASELINED = Set.of(
-            "HM-VLN-001", "HM-SEC-004", "HM-SRC-003", "HM-DB-001", "HM-DB-002", "HM-DB-003", "HM-SRC-005");
+            "HM-VLN-001", "HM-SEC-004", "HM-SRC-003", "HM-DB-001", "HM-DB-002", "HM-DB-003", "HM-SRC-005", "HM-DEP-006");
 
     private static final String SKIPPED_CHECKS_WARNED = "hygiene.repositoryChecksSkippedWarned";
     static final String DEFAULT_PLUGIN_KEY = "io.github.hygienelabs:hygiene-maven-plugin";
@@ -333,6 +338,12 @@ public class HygieneMojo extends AbstractMojo {
     private boolean checkPaymentData;
 
     /**
+     * Report classes in a new version of a library that its source jar doesn't have.
+     */
+    @Parameter(property = "hygiene.checkHiddenClasses", defaultValue = "false")
+    private boolean checkHiddenClasses;
+
+    /**
      * Count TODO comments.
      */
     @Parameter(property = "hygiene.checkTodos", defaultValue = "false")
@@ -405,6 +416,15 @@ public class HygieneMojo extends AbstractMojo {
      */
     @Parameter(property = "hygiene.updateBuildList", defaultValue = "false")
     private boolean updateBuildList;
+
+    @Inject
+    private RepositorySystem repositories;
+
+    @Inject
+    private ProjectBuilder projectBuilder;
+
+    @Inject
+    private ProjectDependenciesResolver dependenciesResolver;
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
@@ -579,6 +599,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setValidateSbom(validateSbom);
         cfg.setCheckSystemOut(checkSystemOut);
         cfg.setCheckPaymentData(checkPaymentData);
+        cfg.setCheckHiddenClasses(checkHiddenClasses);
         cfg.setCheckTodos(checkTodos);
         cfg.setSuppressWarningsLimit(suppressWarningsLimit);
         cfg.setNoSonarLimit(noSonarLimit);
@@ -598,6 +619,7 @@ public class HygieneMojo extends AbstractMojo {
                 new DependencyVersionPinningValidator(),
                 new DuplicateDependencyValidator(),
                 new PluginVersionPinningValidator(),
+                new HiddenClassValidator(new LibraryUpdates(session, projectBuilder, dependenciesResolver, repositories)),
                 new JavaVersionConsistencyValidator(),
                 new LargeFileValidator(),
                 new MergeConflictValidator(),
