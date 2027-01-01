@@ -796,7 +796,7 @@ public class HygieneMojo extends AbstractMojo {
         HygieneConfiguration cfg = context.getConfiguration();
         if (!cfg.isBaseline()) return findings;
 
-        Optional<GitDiff.Changes> changed = GitDiff.changes(context.getProjectRoot(), cfg.getBaselineBranch());
+        Optional<GitDiff.Changes> changed = GitDiff.shared(context);
         if (changed.isEmpty()) {
             getLog().warn("HygieneMojo: baseline mode could not compare with '" + cfg.getBaselineBranch()
                     + "', reporting all findings (is the branch fetched? CI checkouts are often shallow)");

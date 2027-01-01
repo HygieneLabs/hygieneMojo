@@ -396,25 +396,86 @@ class HygieneMojoTest {
     }
 
     @Test
+    void baselineAsksGitOnceForAllModulesOfABuild() throws Exception {
+        write(root, "app/pom.xml", "<project/>");
+        write(root, "app/Dockerfile", "FROM eclipse-temurin:17-jre");
+        write(root, "lib/pom.xml", "<project/>");
+        write(root, "lib/Dockerfile", "FROM eclipse-temurin:17-jre");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "-c", "feature");
+        write(root, "app/pom.xml", "<project><!-- edited --></project>");
+        write(root, "lib/Dockerfile", "FROM eclipse-temurin:21-jre");
+
+        MavenProject app = module("app");
+        MavenProject lib = module("lib");
+        List<MavenProject> reactor = List.of(project, app, lib);
+        Finding inPom = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("pom.xml"));
+        Finding inDockerfile = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("Dockerfile"));
+        List<Finding> findings = List.of(inPom, inDockerfile);
+
+        assertThat(mojo.applyBaseline(findings, baselineContext(app, reactor))).containsExactly(inPom);
+
+        // from here on git can't compare any more, so only the answer that app got can help lib
+        TestGit.git(root, "branch", "-q", "-D", "main");
+        assertThat(mojo.applyBaseline(findings, baselineContext(module("lib")))).isEqualTo(findings);
+        assertThat(mojo.applyBaseline(findings, baselineContext(lib, reactor))).containsExactly(inDockerfile);
+    }
+
+    @Test
+    void baselineComparesALinkedModuleWithItsOwnRepository() throws Exception {
+        write(root, "build/pom.xml", "<project/>");
+        write(root, "other/lib/pom.xml", "<project/>");
+        write(root, "other/lib/Dockerfile", "FROM eclipse-temurin:17-jre");
+        for (String repository : List.of("build", "other")) {
+            TestGit.init(root.resolve(repository));
+            TestGit.commitAll(root.resolve(repository));
+        }
+        // a folder inside of the other repository, so there is no .git next to the pom
+        link(root.resolve("build/lib"), root.resolve("other/lib"));
+        write(root, "build/pom.xml", "<project><!-- edited --></project>");
+        write(root, "other/lib/Dockerfile", "FROM eclipse-temurin:21-jre");
+
+        MavenProject build = project(root.resolve("build"));
+        MavenProject lib = module("build/lib");
+        List<MavenProject> reactor = List.of(build, lib);
+        Finding inPom = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("pom.xml"));
+        Finding inDockerfile = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("Dockerfile"));
+        List<Finding> findings = List.of(inPom, inDockerfile);
+
+        assertThat(mojo.applyBaseline(findings, baselineContext(build, reactor))).containsExactly(inPom);
+        assertThat(mojo.applyBaseline(findings, baselineContext(lib, reactor))).containsExactly(inDockerfile);
+    }
+
+    private static ValidationContext baselineContext(MavenProject module, List<MavenProject> reactor) {
+        return ValidationContext.builder()
+                .project(module)
+                .configuration(baselineContext(module).getConfiguration())
+                .executionRoot(module.isExecutionRoot())
+                .reactorProjects(reactor)
+                .build();
+    }
+
+    @Test
     void baselineChecksThePomAsWellAsTheDockerfileAndGitignore() throws Exception {
         baselineRepo();
         Finding image = Finding.of(Severity.WARNING, "V", "m", "HM-BLD-001", FindingLocation.file("Dockerfile"));
         Finding modules = Finding.of(Severity.WARNING, "V", "m", "HM-GOV-003", FindingLocation.file(".gitignore"));
         Finding other = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("Dockerfile"));
         List<Finding> findings = List.of(image, modules, other);
-        ValidationContext context = baselineContext(project);
 
+        // a new project each time, because a build asks git only once
         write(root, "module/pom.xml", "<project/>");
-        assertThat(mojo.applyBaseline(findings, context)).isEmpty();
+        assertThat(mojo.applyBaseline(findings, baselineContext(project(root)))).isEmpty();
 
         write(root, "pom.xml", "<project><modules><module>module</module></modules></project>");
-        assertThat(mojo.applyBaseline(findings, context)).containsExactly(image, modules);
+        assertThat(mojo.applyBaseline(findings, baselineContext(project(root)))).containsExactly(image, modules);
 
         write(root, "pom.xml", "<project/>");
         write(root, "Dockerfile", "FROM eclipse-temurin:17-jre");
-        assertThat(mojo.applyBaseline(findings, context)).containsExactly(image, other);
+        assertThat(mojo.applyBaseline(findings, baselineContext(project(root)))).containsExactly(image, other);
         write(root, ".gitignore", "/target/");
-        assertThat(mojo.applyBaseline(findings, context)).containsExactlyElementsOf(findings);
+        assertThat(mojo.applyBaseline(findings, baselineContext(project(root)))).containsExactlyElementsOf(findings);
     }
 
     @Test
@@ -426,15 +487,19 @@ class HygieneMojoTest {
         TestGit.init(root);
         TestGit.commitAll(root);
 
-        MavenProject module = project(root.resolve("app"));
-        module.setParent(project);
-        project.setParent(new MavenProject());
-        ValidationContext context = baselineContext(module);
         Finding image = Finding.of(Severity.WARNING, "V", "m", "HM-BLD-001", FindingLocation.file("Dockerfile"));
-        assertThat(mojo.applyBaseline(List.of(image), context)).isEmpty();
+        assertThat(mojo.applyBaseline(List.of(image), baselineContext(appWithParent()))).isEmpty();
 
         write(root, "pom.xml", pom.replace("17", "21"));
-        assertThat(mojo.applyBaseline(List.of(image), context)).containsExactly(image);
+        assertThat(mojo.applyBaseline(List.of(image), baselineContext(appWithParent()))).containsExactly(image);
+    }
+
+    private MavenProject appWithParent() {
+        MavenProject parent = project(root);
+        parent.setParent(new MavenProject());
+        MavenProject app = project(root.resolve("app"));
+        app.setParent(parent);
+        return app;
     }
 
     @Test
@@ -448,6 +513,9 @@ class HygieneMojoTest {
 
         assertThatCode(mojo::execute).doesNotThrowAnyException();
 
+        // the next build
+        setUp();
+        set("baseline", true);
         write(root, "app.properties", "db.password=hunter2hunter2\nx=1\napi.secret=hunter2hunter2\n");
         assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
         assertThat(report()).contains("\"startLine\": 3").doesNotContain("\"startLine\": 1,");
