@@ -33,6 +33,24 @@ services:
       POSTGRES_PASSWORD: hunter2hunter2
 ```
 
+### In an XML file
+
+`ci/settings.xml`:
+
+```xml
+<server>
+  <id>nexus</id>
+  <username>deploy</username>
+  <password>hunter2hunter2</password>
+</server>
+```
+
+`src/main/resources/persistence.xml`:
+
+```xml
+<property name="hibernate.connection.password" value="hunter2hunter2"/>
+```
+
 ## Not reported
 
 `src/main/resources/application.yml`:
@@ -54,6 +72,18 @@ services:
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+```
+
+### In an XML file
+
+`ci/settings.xml`:
+
+```xml
+<server>
+  <id>nexus</id>
+  <username>deploy</username>
+  <password>${env.NEXUS_PASSWORD}</password>
+</server>
 ```
 
 ## How to fix it
