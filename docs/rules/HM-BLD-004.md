@@ -47,9 +47,13 @@ Rename the class so that its name matches one of the names Maven runs: `PaymentT
 
 ## Good to know
 
-The rule compares names only, so it works in the `validate` phase and reads no report of the build. If the build sets its own `<includes>` or `<excludes>` for Surefire or Failsafe, those count instead of the default names.
+The rule compares names only, so it works in the `validate` phase and reads no report of the build.
 
-A class can also run as part of a test suite, whatever its name is, which is why the rule is off by default. Abstract classes are never reported, because their tests run through the subclasses.
+Only a class of its own counts. An interface, an enum and an annotation are never reported, and a class that is itself abstract is skipped because its tests run through the subclasses. A nested abstract class does not hide the class around it, and a test method that only appears in a comment or in a string does not make a class a test class.
+
+Which names run comes from the build. If Surefire or Failsafe declares executions, those decide, because Maven lists `default-test` as an execution as well, so a pom that changes its includes replaces the default names. The plugin itself counts only when it has no executions. An include is read when it names a source file or a class file, and `!` in front of one takes a class away. When an include cannot be read, such as `%regex[...]` or a pattern that names neither a source nor a class file, the rule reports nothing rather than guessing.
+
+A class can also run as part of a test suite, whatever its name is, which is why the rule is off by default.
 
 ## Accept a finding or turn the rule off
 
