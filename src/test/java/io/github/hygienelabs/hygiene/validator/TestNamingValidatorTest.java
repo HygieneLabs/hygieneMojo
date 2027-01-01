@@ -197,23 +197,24 @@ class TestNamingValidatorTest {
     // each test run decides on its own: an include of one run does not switch off the default
     // names of the run that the pom does not configure
     @Test
-    void anIncludeInOneRunDoesNotSwitchOffTheDefaultsOfAnother() throws Exception {
+    void anExecutionReplacesTheDefaultNamesOfThePlugin() throws Exception {
         write(root, "src/test/java/shop/PaymentTest.java", "class PaymentTest { " + TEST_METHOD + " }");
         MavenProject project = project(root);
         Plugin plugin = plugin(project, "maven-surefire-plugin");
         plugin.addExecution(executionWith("second-run", "**/*Check.java", null));
 
-        assertThat(check(project)).isEmpty();
+        assertThat(check(project)).hasSize(1);
     }
 
     @Test
-    void anExcludeInOneRunDoesNotHideATestFromAnother() throws Exception {
-        write(root, "src/test/java/shop/PaymentTest.java", "class PaymentTest { " + TEST_METHOD + " }");
+    void theExcludesOfThePluginCountForAnExecutionThatSetsNone() throws Exception {
+        write(root, "src/test/java/shop/slow/PaymentTest.java", "class PaymentTest { " + TEST_METHOD + " }");
         MavenProject project = project(root);
-        Plugin plugin = plugin(project, "maven-surefire-plugin");
-        plugin.addExecution(executionWith("slow-run", null, "**/*Test.java"));
+        plugin(project, "maven-surefire-plugin", null, "**/slow/**");
+        Plugin plugin = project.getBuild().getPlugins().get(0);
+        plugin.addExecution(executionWith("second-run", null, null));
 
-        assertThat(check(project)).isEmpty();
+        assertThat(check(project)).hasSize(1);
     }
 
     @Test
@@ -275,5 +276,93 @@ class TestNamingValidatorTest {
         write(root, "src/main/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
 
         assertThat(check(project(root))).isEmpty();
+    }
+
+    // what counts as a test class
+
+    @Test
+    void testMethodInACommentIsNotATestClass() throws Exception {
+        write(root, "src/test/java/shop/PaymentHelper1.java",
+                "// @Test void f() { }\nclass PaymentHelper1 { }");
+
+        assertThat(check(project(root))).isEmpty();
+    }
+
+    @Test
+    void testMethodInAStringIsNotATestClass() throws Exception {
+        write(root, "src/test/java/shop/PaymentHelper1.java",
+                "class PaymentHelper1 { String s = \"@Test void f() { }\"; }");
+
+        assertThat(check(project(root))).isEmpty();
+    }
+
+    @Test
+    void anInterfaceWithTestMethodsIsNotReported() throws Exception {
+        write(root, "src/test/java/shop/PaymentContract1.java",
+                "interface PaymentContract1 { " + TEST_METHOD + " }");
+
+        assertThat(check(project(root))).isEmpty();
+    }
+
+    @Test
+    void anAnnotationWithTestMethodsIsNotReported() throws Exception {
+        write(root, "src/test/java/shop/PaymentMarker1.java",
+                "@interface PaymentMarker1 { " + TEST_METHOD + " }");
+
+        assertThat(check(project(root))).isEmpty();
+    }
+
+    @Test
+    void anAbstractTopLevelClassIsNotReported() throws Exception {
+        write(root, "src/test/java/shop/PaymentBase1.java",
+                "abstract class PaymentBase1 { " + TEST_METHOD + " }");
+
+        assertThat(check(project(root))).isEmpty();
+    }
+
+    @Test
+    void aNestedAbstractClassDoesNotHideTheTestClass() throws Exception {
+        write(root, "src/test/java/shop/PaymentTest1.java",
+                "class PaymentTest1 { " + TEST_METHOD + " abstract static class Base { } }");
+
+        assertThat(check(project(root))).hasSize(1);
+    }
+
+    // which names the runs of the build use
+
+    @Test
+    void aClassFileIncludePicksTheClass() throws Exception {
+        write(root, "src/test/java/shop/PaymentCheck.java", "class PaymentCheck { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "**/*Check.class", null);
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    @Test
+    void anIncludeWithoutASuffixReportsNothing() throws Exception {
+        write(root, "src/test/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "**/*Check", null);
+
+        assertThat(check(project)).isEmpty();
+    }
+
+    @Test
+    void aNegatedIncludeTakesTheClassAway() throws Exception {
+        write(root, "src/test/java/shop/SlowPaymentTest.java", "class SlowPaymentTest { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "**/*Test.java,!**/Slow*.java", null);
+
+        assertThat(check(project)).hasSize(1);
+    }
+
+    @Test
+    void anIncludeWeCannotReadReportsNothing() throws Exception {
+        write(root, "src/test/java/shop/PaymentTest1.java", "class PaymentTest1 { " + TEST_METHOD + " }");
+        MavenProject project = project(root);
+        plugin(project, "maven-surefire-plugin", "%regex[.*Check.*]", null);
+
+        assertThat(check(project)).isEmpty();
     }
 }
