@@ -172,6 +172,7 @@ The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a 
 | [Compare the compiled code](docs/compare.md) | proof that a change is only comments or formatting |
 | [Existing projects](docs/existing-projects.md) | baseline mode and waivers |
 | [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, the GitHub Action, the job summary, pull request checks, multi-module builds |
+| [Troubleshooting](docs/troubleshooting.md) | common problems and how to fix them |
 | [Custom rules](docs/custom-rules.md) | write your own rule in Java |
 | [Architecture](ARCHITECTURE.md) | the design of the plugin |
 | [Decisions](docs/decisions/index.md) | why some things are the way they are |

@@ -98,6 +98,7 @@ nav:
       - Configuration: configuration.md
       - Existing projects: existing-projects.md
       - Reports and CI: ci.md
+      - Troubleshooting: troubleshooting.md
       - Compare the compiled code: compare.md
       - Supply chain checks: supply-chain.md
       - Custom rules: custom-rules.md
