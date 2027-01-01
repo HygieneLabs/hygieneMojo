@@ -58,6 +58,46 @@ class OrderTest {
 }
 ```
 
+### A Kotlin warning suppression
+
+`src/main/kotlin/shop/Orders.kt`:
+
+```kotlin
+@file:Suppress("UNCHECKED_CAST")
+
+package shop
+
+fun orders(values: Any): List<String> = values as List<String>
+```
+
+### A disabled JUnit 4 test
+
+`src/test/java/shop/LegacyOrderTest.java`:
+
+```java
+import org.junit.Ignore;
+import org.junit.Test;
+
+public class LegacyOrderTest {
+    @Test
+    @Ignore("waiting for the replacement")
+    public void oldCase() {}
+}
+```
+
+### A disabled TestNG test
+
+`src/test/java/shop/OrderTest.java`:
+
+```java
+import org.testng.annotations.Test;
+
+class OrderTest {
+    @Test(enabled = false)
+    public void oldCase() {}
+}
+```
+
 ## Not reported
 
 `src/main/java/shop/Order.java`:
