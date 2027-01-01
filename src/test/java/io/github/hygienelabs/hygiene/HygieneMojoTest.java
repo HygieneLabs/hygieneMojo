@@ -77,6 +77,20 @@ class HygieneMojoTest {
     }
 
     @Test
+    void paymentDataIsReportedOnlyWhenCheckPaymentDataIsSet() throws Exception {
+        cleanProject();
+        write(root, "src/test/resources/cards.csv", "name,card\nAnna,4539148803436467\n");
+
+        mojo.execute();
+        assertThat(report()).doesNotContain("HM-SEC-005");
+
+        set("checkPaymentData", true);
+        mojo.execute();
+        assertThat(report()).contains("HM-SEC-005", "src/test/resources/cards.csv", "ending in 6467")
+                .doesNotContain("4539148803436467");
+    }
+
+    @Test
     void errorFindingFailsBuild() throws Exception {
         cleanProject();
         project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
@@ -145,7 +159,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator", "TestNamingValidator")
-                .hasSize(28)
+                .hasSize(29)
                 .doesNotHaveDuplicates();
     }
 
@@ -315,7 +329,7 @@ class HygieneMojoTest {
                         "MergeConflictValidator", "TodoCommentValidator", "SourceSuppressionValidator", "SystemOutValidator",
                         "ConventionalCommitValidator", "SbomExistenceValidator", "CommitHistoryValidator",
                         "MigrationValidator", "HiddenCharacterValidator", "LookAlikeLetterValidator", "AgentConfigValidator",
-                        "ReadmeVersionValidator", "AgentCommandsValidator");
+                        "ReadmeVersionValidator", "AgentCommandsValidator", "PaymentDataValidator");
     }
 
     @Test
@@ -378,6 +392,48 @@ class HygieneMojoTest {
 
         MavenProject module = project(root.resolve("module"));
         assertThat(mojo.applyBaseline(List.of(inRootPom), baselineContext(module))).containsExactly(inRootPom);
+    }
+
+    @Test
+    void baselineChecksThePomAsWellAsTheDockerfileAndGitignore() throws Exception {
+        baselineRepo();
+        Finding image = Finding.of(Severity.WARNING, "V", "m", "HM-BLD-001", FindingLocation.file("Dockerfile"));
+        Finding modules = Finding.of(Severity.WARNING, "V", "m", "HM-GOV-003", FindingLocation.file(".gitignore"));
+        Finding other = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("Dockerfile"));
+        List<Finding> findings = List.of(image, modules, other);
+        ValidationContext context = baselineContext(project);
+
+        write(root, "module/pom.xml", "<project/>");
+        assertThat(mojo.applyBaseline(findings, context)).isEmpty();
+
+        write(root, "pom.xml", "<project><modules><module>module</module></modules></project>");
+        assertThat(mojo.applyBaseline(findings, context)).containsExactly(image, modules);
+
+        write(root, "pom.xml", "<project/>");
+        write(root, "Dockerfile", "FROM eclipse-temurin:17-jre");
+        assertThat(mojo.applyBaseline(findings, context)).containsExactly(image, other);
+        write(root, ".gitignore", "/target/");
+        assertThat(mojo.applyBaseline(findings, context)).containsExactlyElementsOf(findings);
+    }
+
+    @Test
+    void baselineReportsModuleDockerfileWhenOnlyTheParentJavaVersionChanges() throws Exception {
+        String pom = "<project><properties><java.version>17</java.version></properties></project>";
+        write(root, "pom.xml", pom);
+        write(root, "app/pom.xml", "<project/>");
+        write(root, "app/Dockerfile", "FROM eclipse-temurin:17-jre");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+
+        MavenProject module = project(root.resolve("app"));
+        module.setParent(project);
+        project.setParent(new MavenProject());
+        ValidationContext context = baselineContext(module);
+        Finding image = Finding.of(Severity.WARNING, "V", "m", "HM-BLD-001", FindingLocation.file("Dockerfile"));
+        assertThat(mojo.applyBaseline(List.of(image), context)).isEmpty();
+
+        write(root, "pom.xml", pom.replace("17", "21"));
+        assertThat(mojo.applyBaseline(List.of(image), context)).containsExactly(image);
     }
 
     @Test
