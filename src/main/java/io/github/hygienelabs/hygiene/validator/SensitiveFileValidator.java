@@ -43,14 +43,14 @@ public final class SensitiveFileValidator implements HygieneValidator {
     );
 
     /**
-     * A certificate is public, only the private key is a secret. A file with one of these extensions is therefore
+     * Certificates and public keys can be committed. A file with one of these extensions is therefore
      * reported only when it holds something else as well, or when it cannot be read as text.
      */
     private static final Set<String> CERTIFICATE_EXTENSIONS = Set.of(".pem", ".cer", ".der");
 
-    /** A public certificate: base64 text between the markers, and nothing else. */
-    private static final Pattern PUBLIC_CERTIFICATE = Pattern.compile(
-            "-----BEGIN CERTIFICATE-----[A-Za-z0-9+/\\s]+={0,2}\\s*-----END CERTIFICATE-----");
+    /** PEM blocks with matching public labels and a base64 body. */
+    private static final Pattern PUBLIC_PEM_BLOCK = Pattern.compile(
+            "-----BEGIN (CERTIFICATE|PUBLIC KEY|RSA PUBLIC KEY)-----[A-Za-z0-9+/\\s]+={0,2}\\s*-----END \\1-----");
 
     // these are committed on purpose: templates, shared defaults, and .env.vault is encrypted
     private static final Set<String> COMMITTED_ENV_EXTENSIONS = Set.of(
@@ -128,7 +128,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
     /**
      * @return true when the file has to be reported. A name the user listed in
      * {@code additionalSensitiveFilenames} is always reported, whatever the file holds. Any other file with a
-     * certificate extension is skipped when it holds only public certificates.
+     * certificate extension is skipped when it holds only certificates or public keys.
      */
     private static boolean isReportable(File entry, String relativePath,
                                         Set<String> filenames, Set<String> extensions,
@@ -139,7 +139,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
         if (filenames.contains(entry.getName().toLowerCase(Locale.ROOT))) {
             return true;
         }
-        return !isPublicCertificateOnly(entry, userExtensions);
+        return !containsOnlyPublicPemBlocks(entry, userExtensions);
     }
 
     /**
@@ -177,13 +177,13 @@ public final class SensitiveFileValidator implements HygieneValidator {
     }
 
     /**
-     * @return true when the file is a built-in certificate extension that holds one or more public certificates and
+     * @return true when the file is a built-in certificate extension that holds one or more certificates or public keys and
      * nothing else, so there is nothing secret in it. An extension the user added to
      * {@code additionalSensitiveExtensions} is always reported by name, and so is a file that cannot be read as text,
-     * that also holds a private key, or that holds anything besides base64 between the certificate markers.
+     * that also holds a private key, or that holds anything besides base64 between the PEM markers.
      */
-    private static boolean isPublicCertificateOnly(String name, String text,
-                                                   List<String> userExtensions) {
+    private static boolean containsOnlyPublicPemBlocks(String name, String text,
+                                                       List<String> userExtensions) {
         String lower = name.toLowerCase(Locale.ROOT);
         if (CERTIFICATE_EXTENSIONS.stream().noneMatch(lower::endsWith)) {
             return false;
@@ -194,18 +194,18 @@ public final class SensitiveFileValidator implements HygieneValidator {
         if (text == null || text.indexOf('\0') >= 0 || text.contains("PRIVATE KEY")) {
             return false;
         }
-        String withoutCertificates = withoutCertificates(text);
-        return !withoutCertificates.equals(text) && withoutCertificates.isBlank();
+        String remainder = PUBLIC_PEM_BLOCK.matcher(text).replaceAll("");
+        return !remainder.equals(text) && remainder.isBlank();
     }
 
-    private static boolean isPublicCertificateOnly(File file, List<String> userExtensions) {
-        return isPublicCertificateOnly(file.getName(), readText(file), userExtensions);
+    private static boolean containsOnlyPublicPemBlocks(File file, List<String> userExtensions) {
+        return containsOnlyPublicPemBlocks(file.getName(), readText(file), userExtensions);
     }
 
-    static boolean isPublicCertificateOnly(String path, String text, HygieneConfiguration cfg) {
+    static boolean containsOnlyPublicPemBlocks(String path, String text, HygieneConfiguration cfg) {
         String name = ValidatorFileUtils.fileName(path).toLowerCase(Locale.ROOT);
         if (lower(cfg.getAdditionalSensitiveFilenames()).contains(name)) return false;
-        return isPublicCertificateOnly(name, text, cfg.getAdditionalSensitiveExtensions());
+        return containsOnlyPublicPemBlocks(name, text, cfg.getAdditionalSensitiveExtensions());
     }
 
     private static String readText(File file) {
@@ -220,10 +220,6 @@ public final class SensitiveFileValidator implements HygieneValidator {
         } catch (IOException e) {
             return null;
         }
-    }
-
-    private static String withoutCertificates(String text) {
-        return PUBLIC_CERTIFICATE.matcher(text).replaceAll("");
     }
 
     private static List<String> lower(List<String> names) {

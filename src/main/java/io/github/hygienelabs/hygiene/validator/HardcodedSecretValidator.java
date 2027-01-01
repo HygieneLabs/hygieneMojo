@@ -82,14 +82,17 @@ public final class HardcodedSecretValidator implements HygieneValidator {
         boolean code = SecretPatterns.isCode(name);
         List<String> delimiters = textBlockDelimiters(name);
         String openBlock = null;
+        int powerShellStart = SecretPatterns.powerShellStart(name, lines);
 
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
+            // the patterns take the language from the extension
+            String extension = i < powerShellStart ? "" : ".ps1";
             boolean textBlockLine = openBlock != null;
             if (code) openBlock = openBlockAfter(name, delimiters, line, openBlock);
 
             String next = i + 1 < lines.size() ? lines.get(i + 1) : "";
-            String match = SecretPatterns.match(path, line, next, textBlockLine);
+            String match = SecretPatterns.match(path + extension, line, next, textBlockLine);
             if (match != null) {
                 findings.add(Finding.of(
                         Severity.ERROR,
@@ -100,8 +103,9 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                         RULE_ID,
                         FindingLocation.at(path, i + 1)
                 ));
-            } else if (entropy && canHoldRandomSecret(name, line.trim())) {
-                checkEntropy(file, path, name, i + 1, line.trim(), textBlockLine, cfg.getEntropyThreshold(), findings);
+            } else if (entropy && canHoldRandomSecret(name + extension, line.trim())) {
+                checkEntropy(file, path, name + extension, i + 1, line.trim(), textBlockLine, cfg.getEntropyThreshold(),
+                        findings);
             }
         }
     }

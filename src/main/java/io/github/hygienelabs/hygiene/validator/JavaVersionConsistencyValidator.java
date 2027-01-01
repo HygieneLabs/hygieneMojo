@@ -79,6 +79,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         " — align these to avoid unexpected bytecode version."),
                 new VersionPair(javaVersion, target,
                         " — align these to avoid unexpected bytecode version."),
+                new VersionPair(javaVersion, release,
+                        " — align these to avoid unexpected bytecode version."),
                 new VersionPair(release, source,
                         " — when using 'release', source and target are redundant."
                                 + " Remove them or align values."),

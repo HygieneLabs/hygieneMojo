@@ -53,9 +53,9 @@ The same application with an SBOM that has both:
 
 - The check needs the finished jar, so run it in the phase `verify`, see [Supply chain checks](../supply-chain.md#limits-and-the-right-phase). Without a jar it reports nothing.
 - It recognizes a library by the `pom.properties` that Maven writes into each jar. Libraries built with Gradle often have none, and some builds remove it. So no finding doesn't prove that the SBOM is complete.
-- Only SBOMs in the JSON format of CycloneDX are compared. For XML and SPDX you get the INFO.
+- Only SBOMs in the JSON format of CycloneDX are compared. For others you get the INFO, and the `*.spdx.json` files of the SPDX Maven plugin are skipped.
 - It is about what is missing in the SBOM. A library that is listed but not in the jar is not reported.
-- Each module is compared with the SBOM in its own `target` folder.
+- Each module is compared with the SBOM in its own build directory, `target` by default.
 
 ## Accept a finding or turn the rule off
 

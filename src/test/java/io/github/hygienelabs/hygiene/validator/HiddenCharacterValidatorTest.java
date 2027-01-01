@@ -9,6 +9,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
@@ -49,7 +51,11 @@ class HiddenCharacterValidatorTest {
     @CsvSource({"messages_ar.properties, WARNING", "README.md, WARNING", "AGENTS.md, ERROR", "pom.xml, ERROR",
             ".cursor/rules/java.mdc, ERROR", ".github/copilot-instructions.md, ERROR", ".mcp.json, ERROR",
             ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR", "Jenkinsfile, ERROR", "Makefile, ERROR",
-            "src/App.vue, ERROR", "src/style.css, ERROR", ".env, ERROR", ".env.dev, ERROR"})
+            "src/App.vue, ERROR", "src/style.css, ERROR", ".env, ERROR", ".env.dev, ERROR", "mvnw, ERROR", "gradlew, ERROR",
+            ".husky/pre-commit, ERROR", ".githooks/pre-push, ERROR", "Containerfile, ERROR", "Containerfile.dev, ERROR",
+            "CODEOWNERS, ERROR", "src/app.rb, ERROR",
+            "src/app.php, ERROR", "src/app.rs, ERROR", "src/app.c, ERROR", "src/App.cs, ERROR", "src/app.mjs, ERROR",
+            "src/app.proto, ERROR"})
     void directionOverrideCanBelongToTextButNotToInstructions(String file, Severity expected) throws Exception {
         write(root, file, "text " + OVERRIDE + "\n");
 
@@ -165,5 +171,21 @@ class HiddenCharacterValidatorTest {
         write(root, "target/A.java", OVERRIDE);
 
         assertThat(run()).isEmpty();
+    }
+
+    @Test
+    void hiddenTextIsFoundEvenWithABrokenByteInTheFile() throws Exception {
+        // the second line has a latin-1 ü, which is not valid utf-8 on its own
+        byte[] first = ("Run the tests." + TAG_A + "\n").getBytes(StandardCharsets.UTF_8);
+        byte[] second = "M\u00fcnchen\n".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] all = new byte[first.length + second.length];
+        System.arraycopy(first, 0, all, 0, first.length);
+        System.arraycopy(second, 0, all, first.length, second.length);
+        Files.write(root.resolve("AGENTS.md"), all);
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.location()).isEqualTo(FindingLocation.at("AGENTS.md", 1));
+        });
     }
 }

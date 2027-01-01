@@ -10,6 +10,7 @@ import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
@@ -62,6 +63,36 @@ class DependencyVersionPinningValidatorTest {
     @Test
     void testLibraryWithDefaultScopeIsWarning() {
         assertThat(run(dependency("org.mockito", "mockito-core", "5.0.0"))).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "org.wiremock, wiremock",
+            "com.tngtech.archunit, archunit-junit5",
+            "org.spockframework, spock-core",
+            "io.mockk, mockk-jvm",
+            "com.squareup.okhttp3, mockwebserver",
+            "io.projectreactor, reactor-test",
+            "org.springframework.security, spring-security-test",
+            "org.springframework.kafka, spring-kafka-test",
+            "org.springframework.boot, spring-boot-starter-webmvc-test",
+            "org.apache.maven.plugin-testing, maven-plugin-testing-harness"
+    })
+    void newTestLibrariesRequireTestScope(String group, String artifact) {
+        assertThat(run(dependency(group, artifact, "1.0"))).extracting(Finding::ruleId).containsExactly("HM-DEP-003");
+        assertThat(run(dependency(group, artifact, "1.0", "test"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "io.projectreactor, reactor-core",
+            "com.squareup.okhttp3, okhttp",
+            "org.springframework.kafka, spring-kafka",
+            "io.mockkit, core",
+            "com.example, spring-boot-starter-webmvc-test"
+    })
+    void productionLibrariesPass(String group, String artifact) {
+        assertThat(run(dependency(group, artifact, "1.0"))).isEmpty();
     }
 
     @Test

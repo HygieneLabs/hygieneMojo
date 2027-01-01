@@ -35,7 +35,7 @@ public final class SbomContentValidator implements HygieneValidator {
         if (!context.getConfiguration().isValidateSbom()) return List.of();
 
         // no SBOM at all is HM-GOV-004
-        List<String> sboms = SbomExistenceValidator.present(context.getProjectRoot());
+        List<String> sboms = SbomExistenceValidator.present(context);
         if (sboms.isEmpty()) return List.of();
 
         List<Finding> findings = new ArrayList<>();
@@ -45,7 +45,12 @@ public final class SbomContentValidator implements HygieneValidator {
         return List.copyOf(findings);
     }
 
-    private List<Finding> check(ValidationContext context, File jar, List<String> sboms) {
+    private List<Finding> check(ValidationContext context, File jar, List<String> allSboms) {
+        // this comparison reads CycloneDX JSON; an SPDX file is a valid SBOM it just cannot compare
+        List<String> sboms = allSboms.stream().filter(path -> !path.endsWith(".spdx.json")).toList();
+        if (sboms.isEmpty()) {
+            return List.of();
+        }
         Map<String, Shipped> libraries;
         try {
             libraries = libraries(context.getProject(), jar);
@@ -57,7 +62,7 @@ public final class SbomContentValidator implements HygieneValidator {
         List<Finding> findings = new ArrayList<>();
         boolean compared = false;
         for (String path : sboms) {
-            Optional<SbomComponents> sbom = read(new File(context.getProjectRoot(), path));
+            Optional<SbomComponents> sbom = read(SbomExistenceValidator.resolve(context.getProjectRoot(), path));
             if (sbom.isEmpty()) continue;
             compared = true;
             for (Shipped library : libraries.values()) {
@@ -118,7 +123,7 @@ public final class SbomContentValidator implements HygieneValidator {
             String name = project.getBuild().getFinalName();
             if (name == null) name = project.getArtifactId() + "-" + project.getVersion();
             for (String extension : List.of(".jar", ".war", ".ear")) {
-                addJar(jars, new File(context.getProjectRoot(), "target/" + name + extension));
+                addJar(jars, new File(SbomExistenceValidator.buildDirectory(context), name + extension));
             }
         }
         return jars;

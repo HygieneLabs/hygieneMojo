@@ -361,6 +361,17 @@ class JavaVersionConsistencyValidatorTest {
     }
 
     @Test
+    void javaVersionDisagreeingWithReleaseIsWarning() {
+        assertThat(run("java.version", "17", "maven.compiler.release", "21"))
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.severity()).isEqualTo(Severity.WARNING);
+                    assertThat(f.message()).contains("java.version=17", "maven.compiler.release=21");
+                });
+        assertThat(run("java.version", "1.8", "maven.compiler.release", "8")).isEmpty();
+    }
+
+    @Test
     void legacyOneDotEightIsNormalized() {
         assertThat(run("maven.compiler.source", "1.8", "maven.compiler.target", "8")).isEmpty();
     }

@@ -4,6 +4,8 @@
 
 A password, key or token in a file of the repository: tokens of AWS, GitHub, GitLab, SendGrid, PyPI, DigitalOcean, Docker Hub, Slack, Stripe, npm and AI providers including Hugging Face, private keys, and values that are assigned to a name such as `password` or `api_key`. The report has the file and the line, never the value.
 
+The rule also recognizes Google API keys and OAuth client secrets, Vault service tokens, SonarQube tokens, Grafana service account tokens, Atlassian API tokens, OpenRouter and Groq API keys, GitLab runner tokens and New Relic user keys.
+
 ## Why it matters
 
 Everybody who can read the repository can use it, and so can every tool that has a copy: CI, backups, forks. Deleting the line doesn't help, because the old commit still has it.

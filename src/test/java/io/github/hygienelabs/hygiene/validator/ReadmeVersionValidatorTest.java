@@ -65,6 +65,42 @@ class ReadmeVersionValidatorTest {
     }
 
     @Test
+    void artifactIdPrefixedTagCountsAsRelease() throws Exception {
+        // maven-release-plugin's default tag format is artifactId-version
+        assertThat(check("com.example:demo:0.7.3", "demo-0.8.0")).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("newest release is 0.8.0"));
+    }
+
+    @Test
+    void anotherProjectsPrefixedTagIsIgnored() throws Exception {
+        assertThat(check("com.example:demo:0.7.3", "other-9.0.0")).isEmpty();
+        assertThat(check("com.example:demo:0.7.3", "other-9.0.0", "demo-0.8.0")).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("newest release is 0.8.0"));
+    }
+
+    @Test
+    void longerArtifactIdPrefixStillCounts() throws Exception {
+        TestGit.init(root);
+        write(root, "pom.xml", "<project/>");
+        TestGit.commitAll(root);
+        TestGit.git(root, "tag", "demo-parent-9.0.0");
+        write(root, "README.md", "Use com.example:demo:0.7.3.\n");
+        MavenProject parent = new MavenProject();
+        parent.setGroupId("com.example");
+        parent.setArtifactId("demo-parent");
+        parent.setVersion("1.0.0");
+
+        List<Finding> findings = validator.validate(ValidationContext.builder()
+                .project(TestProjects.project(root))
+                .reactorProjects(List.of(parent))
+                .build());
+
+        // demo- is the start of the tag too, but parent-9.0.0 is no version
+        assertThat(findings).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("newest release is 9.0.0"));
+    }
+
+    @Test
     void oldVersionInPluginBlockIsReported() throws Exception {
         assertThat(check("""
                 <plugin>

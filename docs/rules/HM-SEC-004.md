@@ -2,7 +2,7 @@
 
 **Severity:** ERROR · **Default:** off, turn it on with `-Dhygiene.scanCommitHistory=true` · **Validator:** `CommitHistoryValidator`
 
-A commit of your branch added a secret, and a later one removed it. The files are clean, but the commit isn't. Only commits that are not on `baselineBranch` (`main`) yet are checked. A file that is sensitive by name, such as `server.pem`, `id_rsa`, `app.p12` or `.env`, is also reported when a commit added it and a later one removed it, even if its content matches no secret pattern. A removed file that contains only a public certificate is not reported, just as under HM-SEC-003.
+A commit of your branch added a secret, and a later one removed it. The files are clean, but the commit isn't. Only commits that are not on `baselineBranch` (`main`) yet are checked. A file that is sensitive by name, such as `server.pem`, `id_rsa`, `app.p12` or `.env`, is also reported when a commit added or changed it and a later one removed that content, even if its content matches no secret pattern. That includes a private key that replaced a certificate in the same file, and a private key in a file that now holds only a public certificate. A version that contains only a public certificate is not reported, just as under HM-SEC-003.
 
 ## Why it matters
 

@@ -50,13 +50,14 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `githubStepSummary` | `hygiene.githubStepSummary` | `false` | append the findings as a Markdown table to the GitHub Actions job summary |
 | `maxFileSizeMb` | `hygiene.maxFileSizeMb` | `10` | large-file threshold |
 | `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
+| `checkPaymentData` | `hygiene.checkPaymentData` | `false` | report credit card numbers and IBANs in all text files, test resources included |
 | `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
 | `checkTestNaming` | `hygiene.checkTestNaming` | `false` | report test classes that the build never runs because of their name |
 | `checkExistingHelpers` | `hygiene.checkExistingHelpers` | `false` | report new methods that a library of the project already has |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |
-| `suppressWarningsLimit` | `hygiene.suppressWarningsLimit` | unset | maximum `@SuppressWarnings` annotations before a WARNING |
+| `suppressWarningsLimit` | `hygiene.suppressWarningsLimit` | unset | maximum `@SuppressWarnings` and Kotlin `@Suppress` annotations before a WARNING |
 | `noSonarLimit` | `hygiene.noSonarLimit` | unset | maximum `NOSONAR` comment markers before a WARNING |
-| `disabledTestsLimit` | `hygiene.disabledTestsLimit` | unset | maximum `@Disabled` test annotations before a WARNING |
+| `disabledTestsLimit` | `hygiene.disabledTestsLimit` | unset | maximum `@Disabled`, JUnit 4 `@Ignore` and TestNG `@Test(enabled = false)` test annotations before a WARNING |
 | `entropyDetection` | `hygiene.entropyDetection` | `true` | enable the entropy pass of secret detection |
 | `entropyThreshold` | `hygiene.entropyThreshold` | `4.5` | bits/char for base64 values (hex uses this minus 1.5) |
 | `validateCommits` | `hygiene.validateCommits` | `false` | enable Conventional Commits validation |

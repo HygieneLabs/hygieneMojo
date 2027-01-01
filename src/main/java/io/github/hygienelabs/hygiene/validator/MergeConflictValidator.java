@@ -16,8 +16,13 @@ public final class MergeConflictValidator implements HygieneValidator {
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".md", ".txt", ".html", ".sql", ".groovy", ".kt",
-            ".js", ".ts", ".css", ".py", ".gradle", ".kts", ".sh", ".toml", "Dockerfile"
+            ".js", ".jsx", ".mjs", ".ts", ".tsx", ".vue", ".css", ".scss", ".svg", ".py", ".scala", ".go",
+            ".jsp", ".ftl", ".proto", ".graphql", ".gradle", ".kts", ".sh", ".bat", ".ps1", ".toml",
+            ".tf", ".conf", ".ini", ".adoc", ".rst", ".csv", ".feature", "Dockerfile"
     );
+
+    private static final Set<String> SCANNED_FILENAMES = Set.of(
+            "Jenkinsfile", "Makefile", ".env.example", ".gitattributes", "CODEOWNERS");
 
     @Override
     public ValidationScope scope() {
@@ -46,7 +51,7 @@ public final class MergeConflictValidator implements HygieneValidator {
                 if (!ValidatorFileUtils.shouldSkipDirectory(entry, context)) {
                     scanDirectory(entry, extensions, findings, context);
                 }
-            } else if (ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {
+            } else if (SCANNED_FILENAMES.contains(entry.getName()) || ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {
                 scanFile(context.getProjectRoot(), entry, findings);
             }
         }

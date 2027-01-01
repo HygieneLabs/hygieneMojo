@@ -28,6 +28,19 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             "org.awaitility"
     );
 
+    // Match the whole group name, or the full coordinates when the group also publishes production libraries.
+    private static final Set<String> TEST_LIBRARIES = Set.of(
+            "org.wiremock",
+            "com.tngtech.archunit",
+            "org.spockframework",
+            "io.mockk",
+            "com.squareup.okhttp3:mockwebserver",
+            "io.projectreactor:reactor-test",
+            "org.springframework.security:spring-security-test",
+            "org.springframework.kafka:spring-kafka-test",
+            "org.apache.maven.plugin-testing:maven-plugin-testing-harness"
+    );
+
     // maven looks up the newest version for both
     private static final Set<String> LATEST = Set.of("LATEST", "RELEASE");
 
@@ -101,6 +114,8 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             String candidate = prefix.contains(":") ? coordinates : groupId;
             if (candidate.startsWith(prefix)) return true;
         }
-        return false;
+        return TEST_LIBRARIES.contains(groupId) || TEST_LIBRARIES.contains(coordinates)
+                || ("org.springframework.boot".equals(groupId) && dep.getArtifactId() != null
+                        && dep.getArtifactId().endsWith("-test"));
     }
 }

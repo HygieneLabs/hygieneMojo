@@ -27,6 +27,27 @@ Maven silently keeps the last one. Whoever updates the version of the first one 
 </dependencies>
 ```
 
+### Two versions in dependencyManagement
+
+`pom.xml`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>parser</artifactId>
+            <version>1.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>parser</artifactId>
+            <version>1.3.0</version>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
 ## Not reported
 
 `pom.xml`:
@@ -37,6 +58,28 @@ Maven silently keeps the last one. Whoever updates the version of the first one 
         <groupId>com.example</groupId>
         <artifactId>parser</artifactId>
         <version>1.3.0</version>
+    </dependency>
+</dependencies>
+```
+
+### Managed dependency used in a project
+
+`pom.xml`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>parser</artifactId>
+            <version>1.3.0</version>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+<dependencies>
+    <dependency>
+        <groupId>com.example</groupId>
+        <artifactId>parser</artifactId>
     </dependency>
 </dependencies>
 ```

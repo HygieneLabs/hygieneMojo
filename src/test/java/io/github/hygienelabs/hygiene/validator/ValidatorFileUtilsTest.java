@@ -151,6 +151,6 @@ class ValidatorFileUtilsTest {
                 .getBytes(StandardCharsets.ISO_8859_1));
 
         assertThat(ValidatorFileUtils.readLinesSilently(properties.toFile()))
-                .containsExactly("# Pr\u00fcfung", "db.password=hunter2hunter2");
+                .containsExactly("# Pr\uFFFDfung", "db.password=hunter2hunter2");
     }
 }

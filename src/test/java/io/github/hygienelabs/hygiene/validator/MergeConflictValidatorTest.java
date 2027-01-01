@@ -72,7 +72,8 @@ class MergeConflictValidatorTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "web/app.js", "web/app.ts", "web/style.css", "script.py", "build.gradle",
-            "build.gradle.kts", "run.sh", "config.toml", "docker/Dockerfile"
+            "build.gradle.kts", "run.sh", "config.toml", "docker/Dockerfile", "web/App.tsx", "server/main.go",
+            "Jenkinsfile", "Makefile", ".env.example", ".gitattributes", ".github/CODEOWNERS", "docs/readme.adoc", "docs/readme.rst"
     })
     void scansAdditionalFileTypesByDefault(String path) throws Exception {
         write(root, path, conflict());
@@ -94,9 +95,10 @@ class MergeConflictValidatorTest {
         assertThat(validator.validate(context(root))).isEmpty();
     }
 
-    @Test
-    void markdownSetextHeadingIsNotAConflict() throws Exception {
-        write(root, "README.md", "Install\n" + SEP + "\n\nrun mvn install\n");
+    @ParameterizedTest
+    @ValueSource(strings = {"README.md", "README.adoc", "README.rst"})
+    void headingUnderlineIsNotAConflict(String path) throws Exception {
+        write(root, path, "Install\n" + SEP + "\n\nrun mvn install\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }

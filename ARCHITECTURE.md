@@ -294,6 +294,7 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
 | `HM-SEC-003` | SensitiveFileValidator | root | filesystem + git, `.gitignore` without git | ERROR |
 | `HM-SEC-004` | CommitHistoryValidator (opt-in) | root | `git log -p` | ERROR / INFO |
+| `HM-SEC-005` | PaymentDataValidator (opt-in) | root | all text files, including tests | WARNING |
 | `HM-SRC-001` | MergeConflictValidator | root | source files | ERROR |
 | `HM-SRC-002` | SystemOutValidator (opt-in) | root | `*.java` | WARNING |
 | `HM-SRC-003` | TodoCommentValidator (opt-in) | root | source files | INFO / WARNING |

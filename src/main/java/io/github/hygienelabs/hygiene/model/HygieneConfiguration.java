@@ -36,6 +36,7 @@ public final class HygieneConfiguration {
     private PolicyProfile profile = PolicyProfile.DEFAULT;
     private boolean validateSbom = false;
     private boolean checkSystemOut = false;
+    private boolean checkPaymentData = false;
     private boolean checkTodos = false;
     private boolean checkTestNaming = false;
     private boolean checkExistingHelpers = false;
@@ -266,6 +267,14 @@ public final class HygieneConfiguration {
 
     public void setCheckSystemOut(boolean v) {
         this.checkSystemOut = v;
+    }
+
+    public boolean isCheckPaymentData() {
+        return checkPaymentData;
+    }
+
+    public void setCheckPaymentData(boolean v) {
+        this.checkPaymentData = v;
     }
 
     public boolean isCheckTodos() {

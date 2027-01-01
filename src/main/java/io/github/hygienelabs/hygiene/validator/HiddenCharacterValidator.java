@@ -21,9 +21,11 @@ public final class HiddenCharacterValidator implements HygieneValidator {
     // nothing in these needs text that runs from right to left, comments included
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".groovy", ".gradle", ".scala", ".sh", ".bat", ".cmd", ".ps1", ".sql",
-            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml", ".vue", ".css");
+            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml", ".vue", ".css", ".rb", ".php", ".rs", ".c", ".cs", ".mjs",
+            ".proto");
     // files without an extension that run as code; a Jenkinsfile runs with the rights of the CI server
-    private static final Set<String> CODE_NAMES = Set.of("Jenkinsfile", "Makefile", "makefile", "GNUmakefile");
+    private static final Set<String> CODE_NAMES =
+            Set.of("Jenkinsfile", "Makefile", "makefile", "GNUmakefile", "mvnw", "gradlew", "CODEOWNERS");
     private static final Set<String> TEXT_EXTENSIONS = Set.of(
             ".xml", ".json", ".properties", ".toml", ".md", ".mdc", ".txt", ".html", ".adoc");
 
@@ -52,11 +54,18 @@ public final class HiddenCharacterValidator implements HygieneValidator {
             String name = ValidatorFileUtils.fileName(path);
             checkNames(path, reported, findings);
             boolean strict = ValidatorFileUtils.hasExtension(name, CODE_EXTENSIONS) || name.equals("pom.xml")
-                    || name.startsWith("Dockerfile") || CODE_NAMES.contains(name) || isEnvFile(name)
+                    || name.startsWith("Dockerfile") || name.startsWith("Containerfile")
+                    || CODE_NAMES.contains(name) || isHook(path) || isEnvFile(name)
                     || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
             if (strict || ValidatorFileUtils.hasExtension(name, text)) scanFile(context, path, strict, findings);
         }
         return List.copyOf(findings);
+    }
+
+    // git hooks have no ending, and they run on the computer of every developer
+    private static boolean isHook(String path) {
+        String normalized = "/" + path.replace("\\", "/");
+        return normalized.contains("/.husky/") || normalized.contains("/.githooks/");
     }
 
     // a shell or docker compose reads .env files as commands and settings

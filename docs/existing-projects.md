@@ -9,9 +9,11 @@ mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 ```
 
 - Changed means different from the merge base with `baselineBranch`, including uncommitted and untracked files. `origin/<branch>` is used when there is no local branch.
-- Secrets, conflict markers, console output and hidden characters are compared by line. An old password in a file you edited is not reported.
+- Secrets (`HM-SEC-001`, `HM-SEC-002`), payment data (`HM-SEC-005`), conflict markers (`HM-SRC-001`), console output (`HM-SRC-002`), hidden characters (`HM-SRC-004`) and look-alike letters (`HM-SRC-007`) are compared by line. An old password in a file you edited is not reported.
 - All other findings are compared by file. A finding in a `pom.xml` can come from a line somewhere else, such as a property.
-- Findings that don't belong to a file (a missing README, the TODO count) are always reported. So are known vulnerabilities, because they can be published against a `pom.xml` nobody touched.
+- A change to the project's pom or a parent pom in the repository also counts for the Dockerfile Java version check (`HM-BLD-001`) and the `.gitignore` check (`HM-GOV-003`). For example, raising the Java version in the parent pom can leave a module's Dockerfile on an older version.
+- Findings that don't belong to a file (a missing README, the TODO count of `HM-SRC-003`) are always reported. So are known vulnerabilities (`HM-VLN-001`), because they can be published against a `pom.xml` nobody touched.
+- Secrets in the commit history (`HM-SEC-004`), changed migrations (`HM-DB-001` to `HM-DB-003`) and suppressions (`HM-SRC-005`) compare with the branch themselves, so baseline mode doesn't filter them again.
 - If the branch can't be found, all findings are reported, with a warning. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`.
 
 ## Waivers

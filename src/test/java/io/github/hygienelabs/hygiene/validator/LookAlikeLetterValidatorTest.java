@@ -8,6 +8,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -117,5 +119,19 @@ class LookAlikeLetterValidatorTest {
         write(root, "target/generated-sources/B.java", "class B { int us\u0435r; }\n");
 
         assertThat(run()).extracting(f -> f.location().filePath()).containsExactly("src/test/java/LoginTest.java");
+    }
+
+    @Test
+    void lookAlikeIsFoundEvenWithABrokenByteInTheFile() throws Exception {
+        byte[] code = "class A { int us\u0435r; }\n".getBytes(StandardCharsets.UTF_8);
+        byte[] broken = "// M\u00fcnchen\n".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] all = new byte[code.length + broken.length];
+        System.arraycopy(code, 0, all, 0, code.length);
+        System.arraycopy(broken, 0, all, code.length, broken.length);
+        Files.createDirectories(root.resolve("src/main/java"));
+        Files.write(root.resolve("src/main/java/Login.java"), all);
+
+        assertThat(run()).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(1));
     }
 }

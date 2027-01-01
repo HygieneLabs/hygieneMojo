@@ -18,22 +18,25 @@ public final class GithubStepSummaryWriter {
     private GithubStepSummaryWriter() {}
 
     public static void append(Path summaryFile, List<Finding> findings) throws IOException {
-        append(summaryFile, findings, findings.size());
+        append(summaryFile, findings, findings, findings.size());
     }
 
     /**
-     * Appends {@code findings}, which are the new findings of one module, noting how many of
-     * the {@code total} findings of the whole build are beyond the limit.
+     * Appends one module's part of the summary: {@code findings} are listed in the table, the
+     * header counts {@code counted} (all new findings of this module, before the listing limit),
+     * and the closing line notes how many of the {@code total} findings of the whole build so far
+     * are beyond the limit.
      */
-    public static void append(Path summaryFile, List<Finding> findings, int total) throws IOException {
+    public static void append(Path summaryFile, List<Finding> findings, List<Finding> counted, int total)
+            throws IOException {
         List<Finding> fresh = findings;
         if (fresh.isEmpty()) {
             return;
         }
         StringBuilder out = new StringBuilder();
         out.append("\n## HygieneMojo findings\n\n");
-        long errors = fresh.stream().filter(f -> f.severity() == Severity.ERROR).count();
-        long warnings = fresh.stream().filter(f -> f.severity() == Severity.WARNING).count();
+        long errors = counted.stream().filter(f -> f.severity() == Severity.ERROR).count();
+        long warnings = counted.stream().filter(f -> f.severity() == Severity.WARNING).count();
         out.append(errors).append(" error(s), ").append(warnings).append(" warning(s).\n\n");
         out.append("| Severity | Rule | File | Message |\n| --- | --- | --- | --- |\n");
         fresh.stream().limit(MAX_FINDINGS).forEach(f -> out.append(row(f)));
@@ -54,12 +57,19 @@ public final class GithubStepSummaryWriter {
         return "| "
                 + escape(finding.severity().name())
                 + " | "
-                + escape(finding.ruleId())
+                + ruleCell(finding.ruleId())
                 + " | "
                 + escape(file)
                 + " | "
                 + escape(finding.message())
                 + " |\n";
+    }
+
+    private static String ruleCell(String ruleId) {
+        if (ruleId != null && SarifReportWriter.isBuiltInRule(ruleId)) {
+            return "[" + escape(ruleId) + "](" + SarifReportWriter.RULE_PAGES + ruleId + ".md)";
+        }
+        return escape(ruleId);
     }
 
     private static String escape(String value) {

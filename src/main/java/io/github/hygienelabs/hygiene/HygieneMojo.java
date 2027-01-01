@@ -33,6 +33,7 @@ import io.github.hygienelabs.hygiene.validator.LicenseComplianceValidator;
 import io.github.hygienelabs.hygiene.validator.LookAlikeLetterValidator;
 import io.github.hygienelabs.hygiene.validator.MergeConflictValidator;
 import io.github.hygienelabs.hygiene.validator.MigrationValidator;
+import io.github.hygienelabs.hygiene.validator.PaymentDataValidator;
 import io.github.hygienelabs.hygiene.validator.PluginVersionPinningValidator;
 import io.github.hygienelabs.hygiene.validator.ReadmeVersionValidator;
 import io.github.hygienelabs.hygiene.validator.SbomContentValidator;
@@ -85,7 +86,10 @@ public class HygieneMojo extends AbstractMojo {
     // the findings of these depend on nothing but the line they point at. a pom finding can be caused
     // by a change somewhere else, a property for example, so those count for the whole file
     private static final Set<String> LINE_RULES = Set.of(
-            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004", "HM-SRC-007");
+            "HM-SEC-001", "HM-SEC-002", "HM-SEC-005", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004", "HM-SRC-007");
+
+    // The pom supplies the Java version checked against the Dockerfile and the modules checked against .gitignore.
+    private static final Set<String> POM_INPUT_RULES = Set.of("HM-BLD-001", "HM-GOV-003");
 
     // a vulnerability can be published against a pom nobody touched, HM-SRC-003 summarizes the whole project,
     // and the others compare with the branch themselves
@@ -324,6 +328,12 @@ public class HygieneMojo extends AbstractMojo {
     private boolean checkSystemOut;
 
     /**
+     * Report credit card numbers and IBANs in all text files, test resources included.
+     */
+    @Parameter(property = "hygiene.checkPaymentData", defaultValue = "false")
+    private boolean checkPaymentData;
+
+    /**
      * Count TODO comments.
      */
     @Parameter(property = "hygiene.checkTodos", defaultValue = "false")
@@ -470,10 +480,10 @@ public class HygieneMojo extends AbstractMojo {
             synchronized (root) {
                 List<Finding> all = ReactorFindings.add(root, session.getProjects().indexOf(project), findings,
                         project.getBasedir(), sourceRoot());
-                List<Finding> fresh = ReactorFindings.markSummaryWritten(
+                ReactorFindings.SummaryPart part = ReactorFindings.markSummaryWritten(
                         root, all, GithubStepSummaryWriter.MAX_FINDINGS);
-                if (!fresh.isEmpty()) {
-                    GithubStepSummaryWriter.append(Path.of(summary), fresh, all.size());
+                if (!part.listed().isEmpty()) {
+                    GithubStepSummaryWriter.append(Path.of(summary), part.listed(), part.newFindings(), all.size());
                 }
             }
         } catch (IOException e) {
@@ -575,6 +585,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setProfile(PolicyProfile.parse(profile));
         cfg.setValidateSbom(validateSbom);
         cfg.setCheckSystemOut(checkSystemOut);
+        cfg.setCheckPaymentData(checkPaymentData);
         cfg.setCheckTodos(checkTodos);
         cfg.setCheckTestNaming(checkTestNaming);
         cfg.setSuppressWarningsLimit(suppressWarningsLimit);
@@ -599,6 +610,7 @@ public class HygieneMojo extends AbstractMojo {
                 new LargeFileValidator(),
                 new MergeConflictValidator(),
                 new HardcodedSecretValidator(),
+                new PaymentDataValidator(),
                 new SensitiveFileValidator(),
                 new GitignoreValidator(),
                 new SystemOutValidator(),
@@ -779,21 +791,33 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         Path root = realPath(context.getProjectRoot());
-        List<Finding> kept = findings.stream().filter(f -> isNew(f, root, changed.get())).toList();
+        List<Finding> kept = findings.stream()
+                .filter(f -> isNew(f, root, context.getProject(), changed.get())).toList();
         getLog().info("HygieneMojo: baseline mode, " + changed.get().files().size() + " file(s) changed vs "
                 + cfg.getBaselineBranch() + ", " + (findings.size() - kept.size())
                 + " finding(s) in unchanged code suppressed");
         return kept;
     }
 
-    private static boolean isNew(Finding f, Path root, GitDiff.Changes changed) {
+    private static boolean isNew(Finding f, Path root, MavenProject project, GitDiff.Changes changed) {
         FindingLocation loc = f.location();
         if (loc == null || NOT_BASELINED.contains(f.ruleId())) return true;
+        if (POM_INPUT_RULES.contains(f.ruleId()) && pomChanged(project, changed)) return true;
 
         Path file = root.resolve(loc.filePath()).normalize();
         return loc.hasRegion() && LINE_RULES.contains(f.ruleId())
                 ? changed.contains(file, loc.startLine(), loc.endLine())
                 : changed.contains(file);
+    }
+
+    // A module can inherit its Java version from a parent. Parents from a repository may have no file.
+    private static boolean pomChanged(MavenProject project, GitDiff.Changes changed) {
+        for (MavenProject p = project; p != null; p = p.getParent()) {
+            if (p.getFile() != null && changed.contains(realPath(p.getBasedir()).resolve(p.getFile().getName()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // a waiver for a rule that does not exist hides nothing, so it is a warning and not a failure. A custom rule has

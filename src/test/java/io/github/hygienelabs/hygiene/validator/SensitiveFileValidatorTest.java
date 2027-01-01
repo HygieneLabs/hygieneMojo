@@ -138,6 +138,24 @@ class SensitiveFileValidatorTest {
         assertThat(validator.validate(context(root))).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PUBLIC KEY", "RSA PUBLIC KEY"})
+    void trackedPemWithAPublicKeyPasses(String label) throws Exception {
+        TestGit.init(root);
+        write(root, "keys/public.pem", CERTIFICATE.replace("CERTIFICATE", label));
+        TestGit.commitAll(root);
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void publicKeyDoesNotHideOtherPemContent() throws Exception {
+        String publicKey = CERTIFICATE.replace("CERTIFICATE", "PUBLIC KEY");
+        write(root, "mixed.pem", publicKey + CERTIFICATE.replace("CERTIFICATE", "PRIVATE KEY"));
+        write(root, "broken.pem", publicKey.replace("END PUBLIC KEY", "END CERTIFICATE"));
+        assertThat(validator.validate(context(root))).extracting(f -> f.location().filePath())
+                .containsExactlyInAnyOrder("mixed.pem", "broken.pem");
+    }
+
     @Test
     void cerFileWithOnlyCertificatesIsNotReported() throws Exception {
         write(root, "certs/root.cer", CERTIFICATE);

@@ -168,4 +168,23 @@ class SarifReportWriterTest {
         assertThat(written).exists();
         assertThat(MAPPER.readTree(Files.readString(written)).at("/runs/0/results")).hasSize(1);
     }
+
+    @Test
+    void builtInRuleCarriesItsPageAsHelp() throws Exception {
+        JsonNode rule = sarif(List.of(secret("a.properties", 1))).at("/runs/0/tool/driver/rules/0");
+
+        assertThat(rule.at("/help/text").asText()).isNotBlank();
+        String markdown = rule.at("/help/markdown").asText();
+        assertThat(markdown).contains("HM-SEC-001");
+        assertThat(markdown).doesNotContain("](../");
+        assertThat(markdown).contains("https://github.com/HygieneLabs/hygieneMojo/blob/main/docs/");
+    }
+
+    @Test
+    void customRuleGetsNoHelp() throws Exception {
+        JsonNode rule = sarif(List.of(Finding.of(Severity.WARNING, "CustomValidator", "x")))
+                .at("/runs/0/tool/driver/rules/0");
+
+        assertThat(rule.has("help")).isFalse();
+    }
 }

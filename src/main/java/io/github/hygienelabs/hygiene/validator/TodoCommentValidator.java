@@ -104,8 +104,11 @@ public class TodoCommentValidator implements HygieneValidator {
 
     static List<Integer> commentMarkerLines(File file, Pattern marker) {
         if (!isScannedFile(file.getName())) return List.of();
+        return commentMarkerLines(file, ValidatorFileUtils.readLinesSilently(file), marker);
+    }
 
-        List<String> lines = ValidatorFileUtils.readLinesSilently(file);
+    static List<Integer> commentMarkerLines(File file, List<String> lines, Pattern marker) {
+        if (!isScannedFile(file.getName())) return List.of();
         CommentStyle style = commentStyle(file.getName());
         boolean singleQuoteBlocks = file.getName().toLowerCase(Locale.ROOT).endsWith(".groovy");
         ScanState state = ScanState.CODE;

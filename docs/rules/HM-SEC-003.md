@@ -44,7 +44,7 @@ These files are meant to be committed and aren't reported: `.env.example`, `.env
 
 Files below `src/test` are fine, because tests need certificates and keys. `additionalSensitiveFilenames` and `additionalSensitiveExtensions` add your own.
 
-A `.pem`, `.cer` or `.der` file in text form that holds only public certificates isn't reported either: a certificate is public, only the private key is a secret. The file is still reported when it is binary, or when it holds a private key or anything besides base64 between the certificate markers, and a name you list in `additionalSensitiveFilenames` is always reported.
+A text `.pem`, `.cer` or `.der` file can contain any combination of `CERTIFICATE`, `PUBLIC KEY` and `RSA PUBLIC KEY` blocks. Each block must contain base64 text and have a matching end marker. A private key or any other content in the same file still causes a finding. Binary files and names listed in `additionalSensitiveFilenames` are always reported.
 
 ## Accept a finding or turn the rule off
 

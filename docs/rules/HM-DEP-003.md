@@ -4,6 +4,8 @@
 
 A library for tests, such as JUnit, Mockito, AssertJ, Testcontainers or H2, is not in the scope `test`.
 
+The check also covers libraries such as `reactor-test`, `mockwebserver` and Spring Boot's `-test` modules. Production dependencies such as `reactor-core` and `okhttp` can stay in compile scope.
+
 ## Why it matters
 
 It ends up in your application, and in every project that depends on yours. That makes both bigger and adds code that nobody needs there.

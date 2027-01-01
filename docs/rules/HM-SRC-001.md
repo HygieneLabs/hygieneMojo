@@ -33,9 +33,9 @@ Decide which side is right, or combine both, and delete the three marker lines. 
 
 ## Good to know
 
-The default scan includes files ending in `.js`, `.ts`, `.css`, `.py`, `.gradle`, `.kts`, `.sh`, `.toml` or `Dockerfile`. Matching ignores case.
+The default scan includes files ending in `.js`, `.ts`, `.css`, `.py`, `.gradle`, `.kts`, `.sh`, `.toml` or `Dockerfile`. It also covers JSX, TSX, Vue, Go, templates, configuration and documentation. Extension matching ignores case. Files named `Jenkinsfile`, `Makefile`, `.env.example`, `.gitattributes` or `CODEOWNERS` are scanned as well.
 
-A line with only `=======` is a heading in Markdown, so it counts only between the other two markers.
+A line with only `=======` can underline a heading in Markdown, AsciiDoc or reStructuredText, so it counts only inside a conflict.
 
 ## Accept a finding or turn the rule off
 

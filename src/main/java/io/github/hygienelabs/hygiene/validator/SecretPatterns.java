@@ -19,6 +19,27 @@ final class SecretPatterns {
             new Token("GitHub token", List.of("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"),
                     "(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60})"),
             new Token("GitLab token", List.of("glpat-"), "(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20}"),
+            new Token("GitLab runner token", List.of("glrt-"),
+                    "(?<![A-Za-z0-9_])glrt-(?:(?:t[0-9]_)?[A-Za-z0-9_-]{20}|[A-Za-z0-9_-]{27,300}(?:\\.[0-9a-z]{2})?\\.[0-9a-z]{9})(?![A-Za-z0-9_-])"),
+            new Token("Google API key", List.of("AIza"),
+                    "(?<![A-Za-z0-9_])AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])"),
+            new Token("Google OAuth client secret", List.of("GOCSPX-"),
+                    "(?<![A-Za-z0-9_])GOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])"),
+            new Token("HashiCorp Vault service token", List.of("hvs."),
+                    // A parenthesis after the name starts a method call on a variable named hvs.
+                    "(?<![A-Za-z0-9_])hvs\\.[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-]|\\h*\\()"),
+            new Token("SonarQube token", List.of("squ_", "sqp_", "sqa_"),
+                    "(?<![A-Za-z0-9_])sq[uap]_[a-f0-9]{40}(?![A-Za-z0-9_-])"),
+            new Token("Grafana service account token", List.of("glsa_"),
+                    "(?<![A-Za-z0-9_])glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}(?![A-Za-z0-9_-])"),
+            new Token("Atlassian API token", List.of("ATATT3xFfGF0"),
+                    "(?<![A-Za-z0-9_])ATATT3xFfGF0[A-Za-z0-9_-]{100,}=[A-F0-9]{8}(?![A-Za-z0-9_=-])"),
+            new Token("OpenRouter API key", List.of("sk-or-v1-"),
+                    "(?<![A-Za-z0-9_])sk-or-v1-[0-9a-f]{64}(?![A-Za-z0-9_-])"),
+            new Token("Groq API key", List.of("gsk_"),
+                    "(?<![A-Za-z0-9_])gsk_[A-Za-z0-9]{48}(?:[A-Za-z0-9]{4})?(?![A-Za-z0-9_-])"),
+            new Token("New Relic user key", List.of("NRAK-"),
+                    "(?<![A-Za-z0-9_])NRAK-[A-Za-z0-9]{27}(?![A-Za-z0-9_-])"),
             new Token("Slack token", List.of("xox"), "(?<![A-Za-z0-9])xox[abeoprs]-[A-Za-z0-9-]{20,}"),
             new Token("Stripe live key", List.of("k_live_"), "(?<![A-Za-z0-9])[rs]k_live_[A-Za-z0-9]{20,}"),
             new Token("npm token", List.of("npm_"), "(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}"),
@@ -172,13 +193,13 @@ final class SecretPatterns {
                     Pattern.compile("(?i)(" + keys + ")['\"]\\s*:\\s*(['\"])([^'\"]*)\\2"),
                     Pattern.compile("(?![<`$])[^\\s'\"{}]{" + minLength + ",}"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
-                    Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
+                    Pattern.compile("(?i)(" + keys + ")['\"]?\\s*(:=|[:=])$"),
                     // a call that takes a password as its argument: setPassword("x"), builder.password("x"),
                     // withPassword("x"), set_password("x") in python. not a constructor, new Password("x")
                     keys.startsWith(PASSWORD_KEYS)
                             ? Pattern.compile("(?i)(^|[.\\s])(?<!new\\s)((set|with)_?)?(" + PASSWORD_KEYS + ")\\s*\\($")
                             : null,
-                    Pattern.compile("^(?!\\$)[^\\s'\"{}]{" + minLength + ",}"),
+                    Pattern.compile("^(?!\\$|<[^<>]*>$)[^\\s'\"{}]{" + minLength + ",}"),
                     // "jdbc:h2:mem?user=sa&password=x"
                     Pattern.compile("(?i)(" + keys + ")=([a-z0-9][^\\s'\"${}&;]{" + (minLength - 1) + ",})"));
         }
@@ -206,6 +227,18 @@ final class SecretPatterns {
             return true;
         }
         return trimmed.startsWith("#") || trimmed.startsWith("*") || trimmed.startsWith("<!--");
+    }
+
+    // a batch file that starts with <# can go on as PowerShell: for PowerShell all before #> is a comment.
+    // the Maven wrapper mvnw.cmd is one. gives the first line of that part, or the number of lines when there is none
+    static int powerShellStart(String fileName, List<String> lines) {
+        if (ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS)
+                && !lines.isEmpty() && lines.get(0).startsWith("<#")) {
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i).contains("#>")) return i + 1;
+            }
+        }
+        return lines.size();
     }
 
     // what kind of credential the line holds, null when there is none

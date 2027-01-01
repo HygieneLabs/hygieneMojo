@@ -79,13 +79,14 @@ public final class CommitHistoryValidator implements HygieneValidator {
         return List.copyOf(findings);
     }
 
-    // a sensitive file by name, added and removed again. its content may match no secret pattern,
-    // and a binary keystore has no added lines at all, so the diff above never sees it
+    // a sensitive file by name, added or changed and then removed again, or replaced by a public
+    // certificate. its content may match no secret pattern, and a binary keystore has no added
+    // lines at all, so the diff above never sees it
     private void scanAddedSensitiveFiles(ValidationContext context, File root, String base,
                                          Set<String> reported, List<Finding> findings)
             throws IOException, InterruptedException {
         String log = GitDiff.gitDiffLines(root,
-                List.of("-c", "log.showSignature=false", "log", "--diff-filter=A", "--name-only",
+                List.of("-c", "log.showSignature=false", "log", "--diff-filter=AM", "--name-only",
                         "--reverse", "--no-renames", "--relative"),
                 List.of(DiffLines.COMMIT_FORMAT, base + "..HEAD"));
         if (log == null) return;
@@ -98,21 +99,25 @@ public final class CommitHistoryValidator implements HygieneValidator {
                 continue;
             }
             String path = line.strip();
-            // still there, so SensitiveFileValidator reports it. already reported above, a test
-            // fixture or a skipped directory is not reported again
-            if (path.isEmpty() || committed.contains(path) || reported.contains(path)
+            // already reported above, a test fixture or a skipped directory is not reported again
+            if (path.isEmpty() || reported.contains(path)
                     || isSkipped(path, context) || RepositoryFiles.isTestSource(path)
                     || !SensitiveFileValidator.isSensitiveFile(path, context.getConfiguration())) continue;
+            // A current sensitive file is reported by HM-SEC-003. If only public PEM blocks
+            // remain, check for older private material in the same file.
+            if (committed.contains(path) && !SensitiveFileValidator.containsOnlyPublicPemBlocks(path,
+                    String.join("\n", RepositoryFiles.readLines(context, path)),
+                    context.getConfiguration())) continue;
 
             String content = commit == null ? null
                     : Commands.gitOutput(root, "show", commit + ":./" + path);
-            if (SensitiveFileValidator.isPublicCertificateOnly(path, content,
+            if (SensitiveFileValidator.containsOnlyPublicPemBlocks(path, content,
                     context.getConfiguration())) continue;
             reported.add(path);
             findings.add(Finding.of(Severity.ERROR, getClass().getSimpleName(),
-                    "Commit " + commit + " added the sensitive file " + path
-                            + " that was removed later. It is still in the history: replace the credential, and squash or rewrite"
-                            + " the commits before they are merged.",
+                    "Commit " + commit + " had the sensitive file " + path
+                            + " with content that was removed later. It is still in the history: replace the credential,"
+                            + " and squash or rewrite the commits before they are merged.",
                     RULE_ID, null));
         }
     }

@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public final class ReadmeVersionValidator implements HygieneValidator {
 
@@ -77,7 +78,7 @@ public final class ReadmeVersionValidator implements HygieneValidator {
         List<ShownVersion> shown = shownVersions(text, own);
         if (shown.isEmpty()) return List.of();
 
-        String newest = newestRelease(root);
+        String newest = newestRelease(root, own.stream().map(Coordinates::artifactId).collect(Collectors.toSet()));
         if (newest == null) return List.of();
 
         List<Finding> findings = new ArrayList<>();
@@ -277,7 +278,7 @@ public final class ReadmeVersionValidator implements HygieneValidator {
 
     // null when there is no git, no commit yet, or no release tag on this branch:
     // without tags the rule stays silent
-    static String newestRelease(File root) {
+    static String newestRelease(File root, Set<String> artifactIds) {
         String output;
         try {
             // only tags that belong to the current branch, so that a branch for
@@ -293,7 +294,21 @@ public final class ReadmeVersionValidator implements HygieneValidator {
 
         String newest = null;
         for (String tag : output.lines().toList()) {
-            Matcher matcher = RELEASE_TAG.matcher(tag.strip());
+            String name = tag.strip();
+            // maven-release-plugin tags look like artifactId-1.2.0; a prefix
+            // only counts when it is this project's own artifactId; try them all, so
+            // shop-parent-9.0.0 still counts when shop is also own
+            Matcher matcher = RELEASE_TAG.matcher(name);
+            for (String artifactId : artifactIds) {
+                if (name.startsWith(artifactId + "-")) {
+                    Matcher prefixed = RELEASE_TAG.matcher(
+                            name.substring(artifactId.length() + 1));
+                    if (prefixed.matches()) {
+                        matcher = prefixed;
+                        break;
+                    }
+                }
+            }
             if (!matcher.matches()) continue;
             String version = matcher.group(1);
             if (newest == null

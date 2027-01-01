@@ -43,29 +43,34 @@ public final class ReactorFindings {
                 .toList();
     }
 
+    /** One module's part of the job summary: the findings to list, and all new findings of the module. */
+    public record SummaryPart(List<Finding> listed, List<Finding> newFindings) {}
+
     /**
      * The findings of {@code all} that have not been appended to the job summary yet, up to
      * {@code limit} findings for the whole build. Marks them as written on the root module,
      * so each module appends only what is new.
      */
     @SuppressWarnings("unchecked")
-    public static List<Finding> markSummaryWritten(MavenProject root, List<Finding> all, int limit) {
+    public static SummaryPart markSummaryWritten(MavenProject root, List<Finding> all, int limit) {
         synchronized (root) {
             Set<List<Object>> written = (Set<List<Object>>) root.getContextValue(SUMMARY_KEY);
             if (written == null) {
                 written = new LinkedHashSet<>();
                 root.setContextValue(SUMMARY_KEY, written);
             }
-            List<Finding> fresh = new ArrayList<>();
+            int remaining = limit - Math.min(written.size(), limit);
+            List<Finding> listed = new ArrayList<>();
+            List<Finding> newFindings = new ArrayList<>();
             for (Finding finding : all) {
-                if (written.size() >= limit) {
-                    break;
-                }
                 if (written.add(Arrays.asList(encode(finding)))) {
-                    fresh.add(finding);
+                    newFindings.add(finding);
+                    if (listed.size() < remaining) {
+                        listed.add(finding);
+                    }
                 }
             }
-            return fresh;
+            return new SummaryPart(listed, newFindings);
         }
     }
 

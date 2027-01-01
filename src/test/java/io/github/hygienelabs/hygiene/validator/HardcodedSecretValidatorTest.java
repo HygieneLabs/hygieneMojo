@@ -47,6 +47,64 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void doubleQuotedPasswordKeyIsError() throws Exception {
+        write(root, "login.py", "login = {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\",\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location())
+                    .isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
+    void singleQuotedPasswordKeyIsError() throws Exception {
+        write(root, "login.py", "login = {\n    'user': 'app',\n    'password': 'hunter2hunter2',\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
+    void quotedPasswordFromEnvIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"password\": os.environ[\"DB_PASSWORD\"],\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void quotedPasswordPlaceholderIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"password\": \"password\",\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void quotedApiKeyPlaceholderIsNotReported() throws Exception {
+        write(root, "login.py", "login = {\n    \"API_KEY\": \"<API_KEY>\",\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void passwordContainingSingleBracketIsError() throws Exception {
+        write(root, "login.py", "login = {\n    'user': 'app',\n    'password': 'Hunter2<Winter9',\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("Hunter2<Winter9");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("login.py", 3));
+        });
+    }
+
+    @Test
     void jsonPasswordIsError() throws Exception {
         write(root, "src/main/resources/config.json",
                 "{\n  \"db\": {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\"\n  }\n}\n");
@@ -1058,6 +1116,42 @@ class HardcodedSecretValidatorTest {
         write(root, parts[0], parts[1] + "\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    // the Maven wrapper 3.4.0 is such a file, with a Java program inside the PowerShell part
+    @Test
+    void powerShellPartOfABatchFileIsReadAsPowerShell() throws Exception {
+        write(root, "mvnw.cmd", """
+                <# : batch portion
+                @SET MVNW_PASSWORD=
+                : end batch / begin powershell #>
+                $javaSource = @'
+                String password = System.getenv("MVNW_PASSWORD");
+                String token = tokens.get(i++);
+                '@
+                """);
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void secretsInBothPartsOfABatchFileAreFound() throws Exception {
+        write(root, "deploy.cmd", """
+                <# : batch portion
+                @SET DB_PASSWORD=hunter2hunter2
+                : end batch / begin powershell #>
+                $password = "hunter2hunter2"
+                """);
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.location().startLine()).containsExactly(2, 4);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"@echo off\n@REM <# #>\n", "<# : never closed\n@echo off\n"})
+    void batchFileWithoutAPowerShellPartIsReadAsBatch(String start) throws Exception {
+        write(root, "deploy.cmd", start + "set DB_PASSWORD=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.location().startLine()).containsExactly(3);
     }
 
     @Test

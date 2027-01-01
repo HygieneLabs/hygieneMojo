@@ -31,7 +31,9 @@ class AgentFilesTest {
             "github/copilot-instructions.md",
             "ide/.cursorrules",
             "rules/.windsurfrules",
-            "settings/.clinerules"
+            "settings/.clinerules",
+            "QWEN.md",
+            "WARP.md"
     })
     void acceptsInstructionFilesInProjectFolders(String path) {
         assertThat(AgentFiles.isInstruction(path)).isTrue();
@@ -49,7 +51,15 @@ class AgentFilesTest {
             ".github/instructions/deep/nested/rule.md",
             ".github/prompts/refactor.prompt.md",
             "packages/core/.cursor/rules/style.mdc",
-            "packages/core/.github/prompts/test.md"
+            "packages/core/.github/prompts/test.md",
+            ".junie/guidelines.md",
+            ".aiassistant/rules/java.md",
+            ".kiro/steering/product.md",
+            ".amazonq/rules/java.md",
+            ".roo/rules/java.md",
+            ".continue/rules/java.md",
+            ".augment/rules/java.md",
+            ".github/agents/reviewer.md"
     })
     void recognizesInstructionPathsMatchingPattern(String path) {
         assertThat(AgentFiles.isInstruction(path)).isTrue();
@@ -69,6 +79,7 @@ class AgentFilesTest {
             "fake.cursor/rules/test.md",
             ".cursor/mcp.json",
             ".claude/settings.json",
+            "docs/rules/java.md",
             "cursorrules"
     })
     void rejectsNonInstructionFiles(String path) {

@@ -104,23 +104,26 @@ public final class ValidatorFileUtils {
         try {
             return Files.readAllLines(file.toPath());
         } catch (MalformedInputException e) {
-            return readLinesAsLatin1(file);
+            return readLinesWithBrokenBytes(file);
         } catch (IOException e) {
             return Collections.emptyList();
         }
     }
 
-    // older .properties files are ISO-8859-1, and that decoding never fails, so a zero
-    // byte is what tells a binary file apart from a text file in another encoding
-    private static List<String> readLinesAsLatin1(File file) {
+    // one broken byte must not hide the whole file: utf-8 decoding replaces only
+    // the broken bytes and keeps the rest, hidden characters included.
+    // a zero byte means a binary file, but agent instruction files are read anyway
+    private static List<String> readLinesWithBrokenBytes(File file) {
         try {
             byte[] bytes = Files.readAllBytes(file.toPath());
-            for (byte b : bytes) {
-                if (b == 0) {
-                    return Collections.emptyList();
+            if (!AgentFiles.isInstruction(file.getPath().replace(File.separatorChar, '/'))) {
+                for (byte b : bytes) {
+                    if (b == 0) {
+                        return Collections.emptyList();
+                    }
                 }
             }
-            return new String(bytes, StandardCharsets.ISO_8859_1).lines().toList();
+            return new String(bytes, StandardCharsets.UTF_8).lines().toList();
         } catch (IOException e) {
             return Collections.emptyList();
         }

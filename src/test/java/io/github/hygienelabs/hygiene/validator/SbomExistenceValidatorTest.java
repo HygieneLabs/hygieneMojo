@@ -79,4 +79,20 @@ class SbomExistenceValidatorTest {
         assertThat(new SbomExistenceValidator().validate(context(root, cfg))).singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("application.cdx.json"));
     }
+
+    @Test
+    void spdxPluginFileInSiteIsFound() throws Exception {
+        write(root, "target/site/com.example_shop-1.3.0.spdx.json", "{\"packages\":[{\"name\":\"shop\"}]}");
+
+        assertThat(rules()).isEmpty();
+    }
+
+    @Test
+    void sbomInConfiguredBuildDirectoryIsFound() throws Exception {
+        write(root, "out/bom.json", "{\"components\":[{\"name\":\"a\"}]}");
+        var ctx = context(root, cfg);
+        ctx.getProject().getBuild().setDirectory(root.resolve("out").toString());
+
+        assertThat(new SbomExistenceValidator().validate(ctx)).isEmpty();
+    }
 }
