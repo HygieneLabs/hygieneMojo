@@ -1,6 +1,7 @@
 """Starts CI again when it only failed because Maven Central refused a download."""
 import re
 import subprocess
+from functools import cache
 
 from pulls import gh
 
@@ -10,8 +11,9 @@ REFUSED = re.compile(r"\[ERROR\].* from/to .*status code: (429|50[0234])|curl: .
 MAX_ATTEMPTS = 3
 
 
+@cache
 def log(job, repo):
-    command = ["gh", "run", "view", "--repo", repo, "--job", str(job["id"]), "--log-failed"]
+    command = ["gh", "run", "view", "--repo", repo, "--job", str(job), "--log-failed"]
     # empty when github has deleted an old log
     return subprocess.run(command, stdout=subprocess.PIPE, encoding="utf-8", errors="replace").stdout
 
@@ -26,7 +28,7 @@ def restart_refused(repo, commits, dry_run):
         jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
         # the last one only sums up the others
         broken = [j for j in jobs if j["conclusion"] not in ("success", "skipped") and j["name"] != "CI passed"]
-        if not broken or not all(REFUSED.search(log(j, repo)) for j in broken):
+        if not broken or not all(REFUSED.search(log(j["id"], repo)) for j in broken):
             continue
         again = run["run_attempt"] < MAX_ATTEMPTS
         if again and not dry_run:

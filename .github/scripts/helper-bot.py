@@ -13,17 +13,20 @@ import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pulls import NEWCOMERS, checks, failed, gh, pull_requests, state
-from restart import restart_refused
+from reasons import problems
+from restart import log, restart_refused
 
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 MARKER = re.compile(r"<!-- helper-bot ([a-z]+) ([a-z]+) -->")
 # github tells nobody about these, so they get a new comment. all others only change the old one
 LOUD = {"conflict", "failed", "merged"}
 MAX_ISSUES = 3
+MAX_LINES = 15
 
 def local_commands():
     rows = re.findall(r"^\| ([^|]+) \|[^|]+\| ([^|]*)\|$", Path("CONTRIBUTING.md").read_text(encoding="utf-8"), re.MULTILINE)
@@ -39,6 +42,27 @@ def failed_list(pr):
         name = re.sub(r"[^\w .,()/-]", "", check["name"])[:80]
         lines.append(f"- [{name}]({check['detailsUrl']})" + (f", on your machine: {command}" if command else ""))
     return "\n".join(lines)
+
+
+def what_failed(pr, repo):
+    """The failed tests, compile errors and so on, with their messages. Most of them are in the logs of several checks."""
+    # checks of other apps have no log here
+    jobs = sorted((c for c in failed(pr) if (c["checkSuite"] or {}).get("workflowRun")), key=lambda c: c["name"])
+    with ThreadPoolExecutor(8) as pool:
+        logs = list(pool.map(lambda job: log(job["databaseId"], repo), jobs))
+    found = {}
+    for problem in (p for text in logs for p in problems(text)):
+        found.setdefault(problem[0], problem)
+    if not found:
+        return ""
+    shown = []
+    for problem in found.values():
+        if shown and sum(map(len, shown)) + len(problem) > MAX_LINES:
+            break
+        shown.append(problem)
+    more = len(found) - len(shown)
+    return ("\n\nThis is in the logs:\n\n```text\n" + "\n".join("\n  ".join(problem) for problem in shown) + "\n```"
+            + (f"\n\nThere {'is' if more == 1 else 'are'} {more} more in there." if more else ""))
 
 
 def conflict(pr, repo):
@@ -173,7 +197,7 @@ def message(pr, now, repo):
                              " with your change. I have started them again, there is nothing to do for you.",
         "refused": lambda: "**Our turn:** Maven Central refused downloads several times in a row, so some checks failed. That has"
                            " nothing to do with your change. A maintainer starts them again later.",
-        "failed": lambda: f"**Your turn:** not all checks passed.\n\n{failed_list(pr)}\n\n"
+        "failed": lambda: f"**Your turn:** not all checks passed.\n\n{failed_list(pr)}{what_failed(pr, repo)}\n\n"
                           f"[CONTRIBUTING.md]({files}/CONTRIBUTING.md#checks-on-a-pull-request) explains each check."
                           " If a failure has nothing to do with your change, just say so here.",
         "review": lambda: "**Your turn:** the review asks for changes, and they are still open. Push them to the same branch,"
