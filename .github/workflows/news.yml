@@ -1,0 +1,48 @@
+name: News of the week
+
+# writes into the discussions each monday what is new, who is new and which easy issues are free.
+# weeks without a merged pull request have no news
+on:
+  schedule:
+    - cron: '27 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only print the news
+        type: boolean
+        default: true
+
+permissions: {}
+
+# unlike the default, this one also fails when a command in front of a | does
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: news
+
+jobs:
+  write:
+    name: Write
+    # forks have the schedule too
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # the app of the other bots has no permission for it, so the news come from github-actions
+      discussions: write
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Write the news
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry-run || '' }}
+        run: python3 .github/scripts/weekly-news.py ${DRY_RUN:+--dry-run} | tee -a "$GITHUB_STEP_SUMMARY"

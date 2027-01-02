@@ -694,6 +694,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * `.bestpractices.json` has the answers for the [OpenSSF Best Practices badge](https://www.bestpractices.dev). The website reads them from there, so change them together with what they describe.
 * `action.yml` is the GitHub Action. The self-check uses it, so each pull request tests it. Its default version is set with each release.
 * `website.yml` publishes `docs` as a website after each merge. Before that, `contributors.py` writes everyone with a merged pull request on the contributors page and draws the picture for the README and a badge for each person (`badge.py`). The helper bot shows the badge to people after their first merge. `architecture.py` makes a page from this document in the same way. `website` has the start page and the look, without any library. `flight.js` there draws the flight through the gates with WebGL, and `hidden.js` is a small copy of `HiddenCharacterValidator` for people who want to try it, so change them together. `links.yml` looks for dead links once a week.
+* `news.yml` writes each Monday into the discussions what is new on `main`, who had a first pull request merged and which easy issues are free (`weekly-news.py`).
 * Source and javadoc jars, the SBOM, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars and the SBOM reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
 
 ---
