@@ -4,6 +4,8 @@ import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.HygieneConfiguration;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 import org.apache.maven.model.Dependency;
+import org.apache.maven.model.InputLocation;
+import org.apache.maven.model.InputSource;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.project.MavenProject;
@@ -62,6 +64,17 @@ class PomLocationsTest {
         return dep;
     }
 
+    // maven 4 gives the place of a pom as a file uri, maven 3 as a path
+    private static Dependency declaredInFileUri(Path pom, int line) throws Exception {
+        Files.createDirectories(pom.getParent());
+        Files.writeString(pom, "<project/>\n");
+        Dependency dep = dependency("org.junit.jupiter", "junit-jupiter", "5.10.0");
+        InputSource source = new InputSource();
+        source.setLocation(pom.toUri().toString());
+        dep.setLocation("", new InputLocation(line, 5, source));
+        return dep;
+    }
+
     @Test
     void parentFromTheLocalRepositoryPointsAtTheParentElement() throws Exception {
         Dependency dep = declaredIn(localRepository.resolve("com/example/par/1.0/par-1.0.pom"), 30);
@@ -82,6 +95,20 @@ class PomLocationsTest {
         Dependency dep = declaredIn(root.resolve("parent/pom.xml"), 12);
 
         assertThat(PomLocations.of(context(localRepository), dep, "version")).isEqualTo(FindingLocation.at("parent/pom.xml", 12));
+    }
+
+    @Test
+    void parentInTheRepositoryGivenAsAFileUriKeepsItsFile() throws Exception {
+        Dependency dep = declaredInFileUri(root.resolve("parent/pom.xml"), 12);
+
+        assertThat(PomLocations.of(context(localRepository), dep, "version")).isEqualTo(FindingLocation.at("parent/pom.xml", 12));
+    }
+
+    @Test
+    void parentFromTheLocalRepositoryGivenAsAFileUriPointsAtTheParentElement() throws Exception {
+        Dependency dep = declaredInFileUri(localRepository.resolve("com/example/par/1.0/par-1.0.pom"), 30);
+
+        assertThat(PomLocations.of(context(localRepository), dep, "version")).isEqualTo(FindingLocation.at("pom.xml", 6));
     }
 
     @Test
