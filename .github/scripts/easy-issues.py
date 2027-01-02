@@ -7,11 +7,9 @@
 Needs GH_REPO, and gh with a token. The issue is written with BOT_TOKEN when it is set.
 """
 import os
-import re
 import sys
-from pathlib import Path
 
-from pulls import find_issue, gh
+from pulls import find_issue, gh, owners
 
 TITLE = "Easy issues are running out"
 MARKER = "<!-- easy-issues -->"
@@ -26,9 +24,8 @@ def free_issues(repo, label):
 
 
 def text(easy, others, repo):
-    owners = " ".join(re.findall(r"@[\w/-]+", Path(".github/CODEOWNERS").read_text(encoding="utf-8")))
     count = {0: "No issue", 1: "Only one issue"}.get(len(easy), f"Only {len(easy)} issues")
-    out = [MARKER, f"{owners} {count} with the label `good first issue` {'is' if len(easy) < 2 else 'are'} free."
+    out = [MARKER, f"{owners()} {count} with the label `good first issue` {'is' if len(easy) < 2 else 'are'} free."
            " New contributors look for them first."]
     if others:
         # a normal link would leave a "mentioned this" on each of these issues
