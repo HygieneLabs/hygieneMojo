@@ -11,7 +11,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -78,9 +77,12 @@ public final class ValidatorFileUtils {
 
     // App.YML is common on windows and macos, where the case of a name doesn't matter
     public static boolean hasExtension(String fileName, Set<String> extensions) {
-        String name = fileName.toLowerCase(Locale.ROOT);
+        int nameLength = fileName.length();
         for (String ext : extensions) {
-            if (name.endsWith(ext.toLowerCase(Locale.ROOT))) return true;
+            int extLength = ext.length();
+            if (nameLength >= extLength && fileName.regionMatches(true, nameLength - extLength, ext, 0, extLength)) {
+                return true;
+            }
         }
         return false;
     }

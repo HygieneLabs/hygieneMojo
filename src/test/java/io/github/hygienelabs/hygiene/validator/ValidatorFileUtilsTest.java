@@ -92,6 +92,14 @@ class ValidatorFileUtilsTest {
     }
 
     @Test
+    void mixedCaseExtensionAndShorterPath() {
+        assertThat(ValidatorFileUtils.hasExtension("App.YmL", Set.of(".yml", ".yaml"))).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("App.yml", Set.of(".YmL"))).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("a.j", Set.of(".java"))).isFalse();
+        assertThat(ValidatorFileUtils.hasExtension("", Set.of(".java"))).isFalse();
+    }
+
+    @Test
     void uppercaseExtensionInTheSettingsMatches() {
         HygieneConfiguration cfg = new HygieneConfiguration();
         cfg.setAdditionalScannedExtensions(List.of(".TPL"));
