@@ -82,4 +82,22 @@ class SecretPatternsTest {
                 false))
                 .isNull();
     }
+
+    @Test
+    void matchTokenChecksMinimumTwentyCharacterRun() {
+        assertThat(SecretPatterns.matchToken("AKIA" + "1".repeat(15))).isNull();
+        assertThat(SecretPatterns.matchToken("AKIA" + "1".repeat(16))).isEqualTo("AWS access key ID");
+        assertThat(SecretPatterns.matchToken("AKIA" + "1".repeat(15) + "." + "1".repeat(16))).isNull();
+    }
+
+    @Test
+    void matchTokenHandlesShortLinesAndBearerWithoutLongRun() {
+        assertThat(SecretPatterns.matchToken("short line")).isNull();
+        assertThat(SecretPatterns.matchToken("Bearer short")).isNull();
+        assertThat(SecretPatterns.matchToken("bearer short")).isNull();
+        assertThat(SecretPatterns.matchToken("BEARER short")).isNull();
+        assertThat(SecretPatterns.matchToken("Bearer " + "a.".repeat(10))).isEqualTo("Bearer token literal");
+        assertThat(SecretPatterns.matchToken("bearer " + "a.".repeat(10))).isEqualTo("Bearer token literal");
+        assertThat(SecretPatterns.matchToken("BEARER " + "a.".repeat(10))).isEqualTo("Bearer token literal");
+    }
 }

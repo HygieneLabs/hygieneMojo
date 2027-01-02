@@ -272,7 +272,12 @@ final class SecretPatterns {
         return code ? matchCode(fileName, templates, line, inTextBlock) : matchAssignment(templates, line);
     }
 
+    // every non-Bearer token rule needs at least 20 consecutive characters from [A-Za-z0-9_-]
+    private static final int MIN_TOKEN_RUN = 20;
+    private static final String BEARER = "Bearer";
+
     static String matchToken(String line) {
+        if (!hasTokenRun(line) && !containsIgnoreCase(line, BEARER)) return null;
         for (Token token : TOKENS) {
             if (token.hints().stream().noneMatch(line::contains)) continue;
             Matcher matcher = token.pattern().matcher(line);
@@ -281,6 +286,31 @@ final class SecretPatterns {
             }
         }
         return null;
+    }
+
+    private static boolean hasTokenRun(String line) {
+        int run = 0;
+        for (int i = 0; i < line.length(); i++) {
+            if (isTokenChar(line.charAt(i))) {
+                if (++run >= MIN_TOKEN_RUN) return true;
+            } else {
+                run = 0;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isTokenChar(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    }
+
+    private static boolean containsIgnoreCase(String line, String needle) {
+        int last = line.length() - needle.length();
+        for (int i = 0; i <= last; i++) {
+            if (line.regionMatches(true, i, needle, 0, needle.length())) return true;
+        }
+        return false;
     }
 
     private static String matchAssignment(boolean templates, String line) {
