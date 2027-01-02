@@ -170,6 +170,17 @@ CodeQL also scans the code and the workflows for security problems.
 
 When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right. It also measures the time and warns when the plugin gets much slower.
 
+You can also try a single file. Write a comment like this on your pull request, and the bot answers with what your version of the plugin says about it:
+
+````text
+/try src/main/resources/application.properties
+```properties
+db.password=hunter2hunter2
+```
+````
+
+Several files work too, each with its own `/try`. A setting can stand behind the file name, for example `-Dhygiene.checkSystemOut=true`. After each push, the bot tries all files again.
+
 A pull request that waits for changes from you gets a reminder after two weeks without news. It is closed 30 days later and can be reopened at any time.
 
 By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).

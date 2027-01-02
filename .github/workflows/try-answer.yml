@@ -1,0 +1,84 @@
+name: Answer to /try
+
+# the bot for try.yml. it may write, so it only uses the code of main and never runs or checks out a pull request
+on:
+  issue_comment:
+    types: [ created ]
+  workflow_run:
+    workflows: [ Try a file ]
+    types: [ completed ]
+
+permissions: {}
+
+jobs:
+  start:
+    name: Start
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/try')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # to start try.yml again
+      actions: write
+      contents: read
+      pull-requests: write
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # without the app everything works too, only the name above the comments is github-actions then
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Start or explain
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: python3 .github/scripts/try-answer.py start
+
+  answer:
+    name: Answer
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # every run looks at all open pull requests, so it doesn't matter when a waiting one is replaced
+    concurrency:
+      group: try-answer
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: write
+      statuses: read
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # without the app everything works too, only the name above the comments is github-actions then
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Write the results
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
+        run: python3 .github/scripts/try-answer.py answer

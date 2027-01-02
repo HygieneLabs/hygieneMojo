@@ -1,0 +1,49 @@
+name: Try a file
+
+# runs the plugin of a pull request on the files that people paste into a comment with /try.
+# this is the code of the pull request, so it runs here like in CI, with no secrets and no right to write.
+# try-answer.yml starts it again after a new comment, and writes the answer
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: try-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: Try a file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for comments with /try
+        id: files
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/try_files.py find "$RUNNER_TEMP/try" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.files.outputs.count != '0'
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      - name: Run the plugin on them
+        if: steps.files.outputs.count != '0'
+        run: |
+          mvn -B -ntp -q install -DskipTests -Dinvoker.skip=true
+          plugin=$(mvn -B -q help:evaluate -Dexpression=project.groupId -DforceStdout):hygiene-maven-plugin
+          plugin=$plugin:$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          python3 .github/scripts/try_files.py run "$RUNNER_TEMP/try" "$plugin"
