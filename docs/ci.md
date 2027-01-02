@@ -159,6 +159,36 @@ hygiene:
 
 `GIT_DEPTH: "0"` disables shallow cloning so the history is available. The explicit fetch makes `origin/main` available as the baseline even though a merge request pipeline checks out the source branch. `artifacts: when: always` keeps the reports when the check returns a non-zero exit code.
 
+## Jenkins
+
+The `hygiene-maven-plugin` must be declared in your project's `pom.xml`, as shown in the [Quick start](https://github.com/HygieneLabs/hygieneMojo#quick-start). This `Jenkinsfile` does not add the plugin to your project. Without the POM declaration, the `check` goal will not run and the report files will not be generated.
+
+Add this `Jenkinsfile` to the root of your repository. It runs for a pull request, compares the branch with `main`, and keeps both reports even when HygieneMojo fails the build. The container image provides Java 21, Maven 3.9.16 and Git.
+
+```groovy
+pipeline {
+    agent {
+        docker {
+            image 'maven:3.9.16-eclipse-temurin-21'
+        }
+    }
+    stages {
+        stage('Hygiene') {
+            steps {
+                checkout scm
+                sh 'git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main'
+                sh 'mvn -B verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main'
+            }
+            post {
+                always {
+                    recordIssues tools: [sarif(pattern: 'target/hygiene-report.sarif')]
+                    archiveArtifacts artifacts: 'target/hygiene-report.json,target/hygiene-report.sarif', allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}
+
 ## Badge for your README
 
 ![checked with HygieneMojo](images/badge.svg)
