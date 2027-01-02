@@ -15,7 +15,7 @@ HygieneMojo is an open-source Maven plugin that checks the repository itself: th
 It needs Java 17 and Maven 3.6.3 or newer. Try it on any project, without changing anything:
 
 ```bash
-mvn io.github.hygienelabs:hygiene-maven-plugin:0.8.0:check
+mvn io.github.hygienelabs:hygiene-maven-plugin:0.9.0:check
 ```
 
 To run it in every build, add it to your `pom.xml`:
@@ -26,7 +26,7 @@ To run it in every build, add it to your `pom.xml`:
         <plugin>
             <groupId>io.github.hygienelabs</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.8.0</version>
+            <version>0.9.0</version>
             <executions>
                 <execution>
                     <goals>

@@ -33,7 +33,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 <plugin>
     <groupId>io.github.hygienelabs</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.8.0</version>
+    <version>0.9.0</version>
     <dependencies>
         <dependency>
             <groupId>com.acme</groupId>

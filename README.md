@@ -42,7 +42,7 @@ Requires **Java 17+** and **Maven 3.6.3+**. Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.hygienelabs</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.8.0</version>
+            <version>0.9.0</version>
             <executions>
                 <execution>
                     <goals>
@@ -62,7 +62,7 @@ Up to 0.7.3 the groupId was `io.github.abhinandanjoshii`. The settings, the rule
 You can also try it on any project without touching the pom:
 
 ```bash
-mvn io.github.hygienelabs:hygiene-maven-plugin:0.8.0:check
+mvn io.github.hygienelabs:hygiene-maven-plugin:0.9.0:check
 ```
 
 Example output:

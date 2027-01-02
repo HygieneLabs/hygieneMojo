@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.hygienelabs</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.8.0</version>
+    <version>0.9.0</version>
     <packaging>maven-plugin</packaging>
     <name>HygieneMojo</name>
     <description>
@@ -34,7 +34,7 @@
         <maven.compiler.release>17</maven.compiler.release>
         <maven.version>3.6.3</maven.version>
         <!-- goes into the jars instead of the current time, so that a second build gives the same files -->
-        <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2027-01-02T00:00:00Z</project.build.outputTimestamp>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- the profile fuzz has its own tests -->

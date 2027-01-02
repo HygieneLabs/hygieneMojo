@@ -6,7 +6,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 
 Run `mvn hygiene:explain -Dhygiene.rule=HM-SEC-002` to read the rule's bundled page in the terminal. Leave out `-Dhygiene.rule` to list built-in rules with their name and default severity. Rule IDs are case-insensitive. Unknown IDs fail with a hint to list the rules.
 
-The goal does not inspect a Maven project and reads no data from the network. In a directory without a pom, use the full plugin coordinates (replace the version with the installed version), for example `mvn io.github.hygienelabs:hygiene-maven-plugin:0.8.0:explain -Dhygiene.rule=HM-SEC-002`. If the plugin is already available locally, use `-o` for offline Maven.
+The goal does not inspect a Maven project and reads no data from the network. In a directory without a pom, use the full plugin coordinates (replace the version with the installed version), for example `mvn io.github.hygienelabs:hygiene-maven-plugin:0.9.0:explain -Dhygiene.rule=HM-SEC-002`. If the plugin is already available locally, use `-o` for offline Maven.
 
 ## All rules
 

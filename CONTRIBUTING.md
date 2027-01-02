@@ -70,7 +70,7 @@ To try your local build on another project, use the version from `pom.xml`:
 ```bash
 ./mvnw install -DskipTests
 cd ../some-other-project
-mvn io.github.hygienelabs:hygiene-maven-plugin:0.8.0:check
+mvn io.github.hygienelabs:hygiene-maven-plugin:0.9.0:check
 ```
 
 ### Running a single test
