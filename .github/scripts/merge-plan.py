@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 
-from pulls import gh, pull_requests, state
+from pulls import find_issue, gh, pull_requests, state
 from restart import restart_refused
 
 TITLE = "Merge plan"
@@ -157,25 +157,12 @@ def text(plan):
     return "\n".join(out)
 
 
-def find_issue(repo):
-    page = 1
-    while True:
-        found = gh(f"repos/{repo}/issues?state=all&per_page=100&page={page}")
-        for issue in found:
-            # a stranger can copy the marker
-            if issue["user"] and issue["user"]["type"] == "Bot" and (issue["body"] or "").startswith(MARKER):
-                return issue
-        if len(found) < 100:
-            return None
-        page += 1
-
-
 def main():
     if sys.argv[1:] not in ([], ["--dry-run"]):
         sys.exit(__doc__)
     repo = os.environ["GH_REPO"]
     dry_run = bool(sys.argv[1:])
-    issue = find_issue(repo)
+    issue = find_issue(repo, MARKER)
     if issue and issue["state"] == "closed":
         print(f"The plan is switched off, #{issue['number']} is closed")
         return
