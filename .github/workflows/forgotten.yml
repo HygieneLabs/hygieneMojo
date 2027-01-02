@@ -1,7 +1,7 @@
 name: Forgotten issues
 
 # asks people who took an issue and went quiet whether they are still working on it.
-# without an answer, somebody else can take the issue
+# without an answer, somebody else can take the issue. also tells the maintainers when easy issues run out
 on:
   schedule:
     - cron: '53 5 * * *'
@@ -25,12 +25,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       issues: write
       # to see whether there is a pull request for the issue
       pull-requests: read
     env:
       APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Sign in as console-mojoAdmin
         id: app
         if: env.APP != ''
@@ -88,3 +92,9 @@ jobs:
             esac
             [ "$todo" = nothing ] || echo "#$number $login: $todo" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+      - name: Count the easy issues
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
+        run: python3 .github/scripts/easy-issues.py | tee -a "$GITHUB_STEP_SUMMARY"

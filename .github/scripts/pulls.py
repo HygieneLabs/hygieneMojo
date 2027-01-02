@@ -1,4 +1,4 @@
-"""What GitHub knows about the pull requests, for helper-bot.py, merge-plan.py and waiting.py."""
+"""What GitHub knows about the pull requests and issues, for helper-bot.py, merge-plan.py, waiting.py and easy-issues.py."""
 import json
 import os
 import re
@@ -37,6 +37,20 @@ def gh(*args, token=None):
             pass
         time.sleep(wait)
     raise subprocess.CalledProcessError(done.returncode, done.args)
+
+
+def find_issue(repo, marker):
+    """The issue that a bot keeps, its text starts with the marker."""
+    page = 1
+    while True:
+        found = gh(f"repos/{repo}/issues?state=all&per_page=100&page={page}")
+        for issue in found:
+            # a stranger can copy the marker
+            if issue["user"] and issue["user"]["type"] == "Bot" and (issue["body"] or "").startswith(marker):
+                return issue
+        if len(found) < 100:
+            return None
+        page += 1
 
 
 def pull_requests(repo):
