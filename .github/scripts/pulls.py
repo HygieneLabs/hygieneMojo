@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import time
+from pathlib import Path
 
 NEWCOMERS = {"FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"}
 FINE = {"SUCCESS", "SKIPPED", "NEUTRAL"}
@@ -37,6 +38,11 @@ def gh(*args, token=None):
             pass
         time.sleep(wait)
     raise subprocess.CalledProcessError(done.returncode, done.args)
+
+
+def owners():
+    """Who gets a mail when a bot has something for the maintainers."""
+    return " ".join(re.findall(r"(?<!\S)@[\w/-]+", Path(".github/CODEOWNERS").read_text(encoding="utf-8")))
 
 
 def find_issue(repo, marker):
