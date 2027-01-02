@@ -9,6 +9,7 @@ import org.apache.maven.project.MavenProject;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -33,7 +34,7 @@ final class PomLocations {
         // the element can come from a parent pom, point at that file instead
         String sourcePath = pomPath;
         if (loc.getSource() != null && loc.getSource().getLocation() != null) {
-            File source = new File(loc.getSource().getLocation());
+            File source = sourceFile(loc.getSource().getLocation());
             if (source.isFile()) {
                 // a parent from the local repository is not in the repository, nobody can open it there.
                 // the <parent> of the project's own pom is what brings it in
@@ -61,6 +62,18 @@ final class PomLocations {
         return loc != null && loc.getLineNumber() > 0
                 ? FindingLocation.at(path, loc.getLineNumber())
                 : FindingLocation.file(path);
+    }
+
+    // maven 3 gives the place of a pom as a path, maven 4 as a file uri
+    private static File sourceFile(String location) {
+        if (location.regionMatches(true, 0, "file:", 0, 5)) {
+            try {
+                return new File(URI.create(location));
+            } catch (IllegalArgumentException e) {
+                // not a uri after all, take it as a path
+            }
+        }
+        return new File(location);
     }
 
     // a pom in the local repository, also when that is inside the project (-Dmaven.repo.local=.m2),
