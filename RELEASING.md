@@ -8,7 +8,7 @@ This page is for maintainers. Users get new versions from Maven Central, so noth
 
 A bot opens the issue "Time for a release" when changes wait for a week or a milestone is done. It shows the text for the release, and the steps are these:
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/index.md](docs/index.md), [docs/custom-rules.md](docs/custom-rules.md), [docs/ci.md](docs/ci.md), [CONTRIBUTING.md](CONTRIBUTING.md), [action.yml](action.yml) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/index.md](docs/index.md), [docs/custom-rules.md](docs/custom-rules.md), [docs/ci.md](docs/ci.md), [docs/rules.md](docs/rules.md), [docs/supply-chain.md](docs/supply-chain.md), [CONTRIBUTING.md](CONTRIBUTING.md), [action.yml](action.yml) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
