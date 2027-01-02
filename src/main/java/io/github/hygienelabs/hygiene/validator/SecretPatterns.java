@@ -108,6 +108,19 @@ final class SecretPatterns {
     // the old form ENV NAME value in a dockerfile sets NAME, ENV A=1 B=2 is the new one
     private static final Pattern OLD_ENV = Pattern.compile("(?i)^(\\s*ENV\\s+[^\\s=]+)\\s+(?=\\S)");
 
+    // a password as the text of an element, as in a Maven settings.xml: <password>x</password>
+    private static final Pattern XML_PASSWORD_ELEMENT = Pattern.compile(
+            "(?i)<(?:[\\w.-]+:)?(?:password|passwd|pwd|passphrase)(?:\\s[^>]*)?>([^<]*)</(?:[\\w.-]+:)?"
+                    + "(?:password|passwd|pwd|passphrase)\\s*>");
+    // a property whose name ends in a password key, as in a persistence.xml or a hibernate.cfg.xml:
+    // <property name="hibernate.connection.password" value="x"/> or with the value as its text
+    private static final Pattern XML_PROPERTY = Pattern.compile(
+            "(?i)<(?:[\\w.-]+:)?property\\b([^>]*?)(?:/>|>([^<]*)</(?:[\\w.-]+:)?property\\s*>)");
+    private static final Pattern XML_NAME_ATTRIBUTE = Pattern.compile("(?i)\\bname\\s*=\\s*(['\"])([^'\"]*)\\1");
+    private static final Pattern XML_VALUE_ATTRIBUTE = Pattern.compile("(?i)\\bvalue\\s*=\\s*(['\"])([^'\"]*)\\1");
+    private static final Pattern PASSWORD_SETTING_NAME = Pattern.compile(
+            "(?i)(?:^|[._-])(?:password|passwd|pwd|passphrase)$");
+
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".gradle", ".groovy", ".kt", ".kts", ".scala", ".py", ".js", ".ts", ".go",
             ".tsx", ".jsx", ".mjs", ".cjs", ".vue",
@@ -297,8 +310,42 @@ final class SecretPatterns {
                 if (isQuotedSecret(templates, c, quoted.group(3))) return c.label();
             }
         }
+        if (line.contains("<") && matchXmlPassword(templates, line)) return CREDENTIALS.get(0).label();
         String url = matchUrlPassword(templates, line);
         return url != null ? url : matchCommandLine(templates, line);
+    }
+
+    // the value of a password element or of a property named like a password setting. a placeholder
+    // such as ${env.NEXUS_PASSWORD}, a value Maven has encrypted such as {COQLCE6DU6GtcS5P=} and an
+    // empty element hold no secret, and a schema element named password has no value at all
+    private static boolean matchXmlPassword(boolean templates, String line) {
+        Matcher element = XML_PASSWORD_ELEMENT.matcher(line);
+        while (element.find()) {
+            if (isXmlPasswordValue(templates, element.group(1))) return true;
+        }
+        Matcher property = XML_PROPERTY.matcher(line);
+        while (property.find()) {
+            Matcher name = XML_NAME_ATTRIBUTE.matcher(property.group(1));
+            if (!name.find() || !isPasswordSettingName(name.group(2))) continue;
+            Matcher value = XML_VALUE_ATTRIBUTE.matcher(property.group(1));
+            if (value.find() && isXmlPasswordValue(templates, value.group(2))) return true;
+            if (property.group(2) != null && isXmlPasswordValue(templates, property.group(2))) return true;
+        }
+        return false;
+    }
+
+    private static boolean isPasswordSettingName(String name) {
+        return PASSWORD_SETTING_NAME.matcher(name).find()
+                || name.endsWith("Password") || name.endsWith("Passwd") || name.endsWith("Passphrase");
+    }
+
+    private static boolean isXmlPasswordValue(boolean templates, String value) {
+        String trimmed = value.strip();
+        Credential password = CREDENTIALS.get(0);
+        return password.quotedValue().matcher(trimmed).matches()
+                && !isPlaceholder(trimmed)
+                && !CONSTANT_NAME.matcher(trimmed).matches()
+                && !madeAtRunTime(templates, password, trimmed);
     }
 
     private static String matchCommandLine(boolean templates, String line) {

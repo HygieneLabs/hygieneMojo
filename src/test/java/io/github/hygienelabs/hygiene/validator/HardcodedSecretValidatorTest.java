@@ -47,6 +47,51 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void passwordInAnXmlElementIsError() throws Exception {
+        write(root, "ci/settings.xml", "<server>\n  <id>nexus</id>\n  <username>deploy</username>\n"
+                + "  <password>hunter2hunter2</password>\n</server>\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("ci/settings.xml", 4));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<property name=\"hibernate.connection.password\" value=\"hunter2hunter2\"/>",
+            "<property value='hunter2hunter2' name='javax.persistence.jdbc.password'/>",
+            "<property name=\"hibernate.connection.password\">hunter2hunter2</property>"
+    })
+    void passwordInAnXmlPropertyIsError(String line) throws Exception {
+        write(root, "src/main/resources/persistence.xml", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/persistence.xml", 1));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<password>${env.NEXUS_PASSWORD}</password>",
+            "<password>{COQLCE6DU6GtcS5P=}</password>",
+            "<password></password>",
+            "<xs:element name=\"password\" type=\"xs:string\"/>",
+            "<property name=\"hibernate.connection.password\" value=\"${env.DB_PASSWORD}\"/>",
+            "<property name=\"hibernate.connection.username\" value=\"hunter2hunter2\"/>"
+    })
+    void xmlPasswordWithoutASecretPasses(String line) throws Exception {
+        write(root, "ci/settings.xml", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void doubleQuotedPasswordKeyIsError() throws Exception {
         write(root, "login.py", "login = {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\",\n}\n");
 
