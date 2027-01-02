@@ -32,6 +32,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # the lines without a test need the commit before
+          fetch-depth: 2
 
       - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -44,6 +46,11 @@ jobs:
       # with the maven wrapper, as in CONTRIBUTING.md
       - name: Build and test
         run: ${{ runner.os == 'Windows' && '.\mvnw.cmd' || './mvnw' }} -B -ntp clean verify
+
+      # a hint and no check, some lines can't be tested well. the merge commit has main as its first parent
+      - name: Mark new lines without a test
+        if: github.event_name == 'pull_request' && matrix.java == 21 && runner.os == 'Linux'
+        run: python3 .github/scripts/untested-lines.py HEAD^1
 
   # a job of its own, so that a wrong format doesn't hide the results of the tests
   format:
