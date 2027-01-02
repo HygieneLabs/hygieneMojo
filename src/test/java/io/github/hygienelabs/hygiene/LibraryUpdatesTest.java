@@ -28,6 +28,7 @@ import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.graph.DefaultDependencyNode;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.graph.DependencyNode;
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.eclipse.aether.resolution.ArtifactResult;
@@ -73,6 +74,7 @@ class LibraryUpdatesTest {
     private final Set<String> oldPoms = new TreeSet<>();
     private final List<RepositorySystemSession> sessions = new ArrayList<>();
     private final Map<String, Exception> failing = new HashMap<>();
+    private final Set<String> askedRepositories = new TreeSet<>();
     private String oldPom;
     private ProjectBuildingException broken;
     private MavenProject now;
@@ -165,6 +167,7 @@ class LibraryUpdatesTest {
         List<ArtifactResult> results = new ArrayList<>();
         for (Object asked : (List<?>) arguments[1]) {
             ArtifactRequest wanted = (ArtifactRequest) asked;
+            wanted.getRepositories().forEach(repository -> askedRepositories.add(repository.getId()));
             ArtifactResult result = new ArtifactResult(wanted);
             Exception problem = failing.get(wanted.getArtifact().toString());
             if (problem == null) {
@@ -347,7 +350,14 @@ class LibraryUpdatesTest {
     }
 
     private Library library(String name) {
-        return new Library(name, "1", now, dependency("org.lib", "text", "1"));
+        MavenProject old = new MavenProject() {
+            @Override
+            public List<RemoteRepository> getRemoteProjectRepositories() {
+                return Stream.of("central", "hygiene-old-poms")
+                        .map(id -> new RemoteRepository.Builder(id, "default", "file:///" + id).build()).toList();
+            }
+        };
+        return new Library(name, "1", old, dependency("org.lib", "text", "1"));
     }
 
     private Jars download(String name) {
@@ -363,6 +373,14 @@ class LibraryUpdatesTest {
                 new Jars(new File("org.lib:text:jar:tests:1"), new File("org.lib:text:jar:test-sources:1"), null));
         // the sources of a library for one operating system are in the normal source jar
         assertThat(download("org.lib:text:linux").sources()).isEqualTo(new File("org.lib:text:jar:sources:1"));
+    }
+
+    // the folder is deleted by then, and maven 3.6 would create it again
+    @Test
+    void looksForNoJarAmongTheOldPoms() {
+        download("org.lib:text");
+
+        assertThat(askedRepositories).containsExactly("central");
     }
 
     @Test

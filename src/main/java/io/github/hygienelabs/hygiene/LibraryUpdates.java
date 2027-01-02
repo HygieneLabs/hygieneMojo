@@ -32,6 +32,7 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.graph.DependencyNode;
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.aether.repository.WorkspaceRepository;
 import org.eclipse.aether.resolution.ArtifactRequest;
@@ -287,8 +288,11 @@ final class LibraryUpdates implements Libraries {
     }
 
     private static ArtifactRequest request(Library library, String[] name, String classifier) {
+        // the folder with the old poms is deleted by now, and maven 3.6 would create it again
+        List<RemoteRepository> repositories = library.module().getRemoteProjectRepositories().stream()
+                .filter(repository -> !repository.getId().equals(OLD_POMS)).toList();
         return new ArtifactRequest(new DefaultArtifact(name[0], name[1], classifier, "jar", library.version()),
-                library.module().getRemoteProjectRepositories(), null);
+                repositories, null);
     }
 
     // all at once, so that maven downloads several at the same time
