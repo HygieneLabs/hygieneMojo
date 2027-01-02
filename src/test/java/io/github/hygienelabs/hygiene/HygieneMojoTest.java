@@ -674,6 +674,19 @@ class HygieneMojoTest {
     }
 
     @Test
+    void unknownDisabledRuleWarnsButCustomRuleIdDoesNot() throws Exception {
+        cleanProject();
+        set("disabledRules", List.of("HM-DEP-999", "TEST-001"));
+        List<String> warnings = captureWarnings();
+
+        mojo.execute();
+
+        assertThat(warnings).containsExactly(
+                "HygieneMojo: disabledRules contains 'HM-DEP-999', there is no such rule");
+        assertThat(warnings).noneMatch(warning -> warning.contains("TEST-001"));
+    }
+
+    @Test
     void customRulesCanBeDisabledById() throws Exception {
         cleanProject();
         project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
