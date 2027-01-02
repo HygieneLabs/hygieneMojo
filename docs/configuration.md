@@ -52,6 +52,7 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
 | `checkPaymentData` | `hygiene.checkPaymentData` | `false` | report credit card numbers and IBANs in all text files, test resources included |
 | `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
+| `checkTestNaming` | `hygiene.checkTestNaming` | `false` | report test classes that the build never runs because of their name |
 | `checkExistingHelpers` | `hygiene.checkExistingHelpers` | `false` | report new methods that a library of the project already has |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |
 | `suppressWarningsLimit` | `hygiene.suppressWarningsLimit` | unset | maximum `@SuppressWarnings` and Kotlin `@Suppress` annotations before a WARNING |

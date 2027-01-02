@@ -305,6 +305,7 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties, Dockerfile | WARNING / INFO |
 | `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
 | `HM-BLD-003` | BuildRecorder (opt-in, no validator) | whole build | Flight Recorder + `git status` | ERROR / WARNING |
+| `HM-BLD-004` | TestNamingValidator (opt-in) | module | `src/test` `.java` | WARNING |
 | `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
 | `HM-SCM-002` | CompareMojo (goal `compare`, no validator) | whole build | compiled classes + `git log` | WARNING |
 | `HM-AI-001` | AgentConfigValidator (unpinned MCP server) | root | MCP configuration | WARNING |

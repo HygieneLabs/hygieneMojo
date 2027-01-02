@@ -158,8 +158,8 @@ class HygieneMojoTest {
         assertThat(mojo.buildValidators())
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
-                        "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(28)
+                        "ConventionalCommitValidator", "HardcodedSecretValidator", "TestNamingValidator")
+                .hasSize(29)
                 .doesNotHaveDuplicates();
     }
 

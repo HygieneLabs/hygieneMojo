@@ -162,7 +162,7 @@ public final class SourceSuppressionValidator implements HygieneValidator {
         }
     }
 
-    private static String blankNonCode(String source) {
+    static String blankNonCode(String source) {
         char[] characters = source.toCharArray();
         Matcher matcher = NON_CODE.matcher(source);
         while (matcher.find()) {
