@@ -27,6 +27,8 @@ MARKER = re.compile(r"<!-- helper-bot ([a-z]+) ([a-z]+) -->")
 LOUD = {"conflict", "failed", "merged"}
 MAX_ISSUES = 3
 MAX_LINES = 15
+# the job in ci.yml that runs untested-lines.py
+COVERAGE = "Build (JDK 21, ubuntu-latest)"
 
 def local_commands():
     rows = re.findall(r"^\| ([^|]+) \|[^|]+\| ([^|]*)\|$", Path("CONTRIBUTING.md").read_text(encoding="utf-8"), re.MULTILINE)
@@ -63,6 +65,22 @@ def what_failed(pr, repo):
     more = len(found) - len(shown)
     return ("\n\nThis is in the logs:\n\n```text\n" + "\n".join("\n  ".join(problem) for problem in shown) + "\n```"
             + (f"\n\nThere {'is' if more == 1 else 'are'} {more} more in there." if more else ""))
+
+
+def untested(pr, repo):
+    """The new lines that no unit test reaches. They come from untested-lines.py."""
+    # that job runs the code of the pull request, so only files of the pull request are taken from it
+    files = {f["path"] for f in pr["files"]["nodes"]}
+    lines = [f"- `{note['path'].rsplit('/', 1)[-1]}`, " + (f"line {note['start_line']}" if note["start_line"] == note["end_line"]
+                                                        else f"lines {note['start_line']} to {note['end_line']}")
+             for check in checks(pr) if check["name"] == COVERAGE and check["conclusion"] == "SUCCESS"
+             for note in gh(f"repos/{repo}/check-runs/{check['databaseId']}/annotations")
+             if note["title"] == "No unit test reaches this" and note["path"] in files and "`" not in note["path"]]
+    if not lines:
+        return ""
+    return ("\n\nNo unit test reaches these new lines yet:\n\n" + "\n".join(lines)
+            + f"\n\nA test for them would help the review. They are marked under [Files changed](https://github.com/{repo}/pull/{pr['number']}/files)."
+              " If one of them can't be tested well, that's fine.")
 
 
 def conflict(pr, repo):
@@ -208,6 +226,8 @@ def message(pr, now, repo):
         "green": lambda: "**Our turn:** all checks passed. A maintainer reviews this next, there is nothing to do for you until then.",
         "approved": lambda: "**Our turn:** this is approved and all checks passed. A maintainer merges it next.",
     }[now]()
+    if now in ("draft", "green", "answered"):
+        text += untested(pr, repo)
     return text + "\n\n<sub>I update this comment when something changes. A person reviews the code.</sub>"
 
 
