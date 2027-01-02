@@ -478,6 +478,20 @@ class HygieneMojoTest {
     }
 
     @Test
+    void baselineDropsUnchangedDockerfileFindingWhenParentDirectoryMissing() throws Exception {
+        write(root, "app/pom.xml", "<project/>");
+        write(root, "app/Dockerfile", "FROM eclipse-temurin:17-jre");
+        baselineRepo();
+
+        MavenProject app = project(root.resolve("app"));
+        app.setParent(project(root.resolve("missing-parent")));
+
+        Finding image = Finding.of(Severity.WARNING, "V", "m", "HM-BLD-001", FindingLocation.file("Dockerfile"));
+
+        assertThat(mojo.applyBaseline(List.of(image), baselineContext(app))).isEmpty();
+    }
+
+    @Test
     void baselineReportsModuleDockerfileWhenOnlyTheParentJavaVersionChanges() throws Exception {
         String pom = "<project><properties><java.version>17</java.version></properties></project>";
         write(root, "pom.xml", pom);
