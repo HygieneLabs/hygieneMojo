@@ -18,13 +18,15 @@ CHECK = "Try a file"
 HELP = """I can't read this. Please write it like here, with one file or several:
 
 ````text
-/try src/main/resources/application.properties
-```properties
-db.password=hunter2hunter2
+/try src/main/java/App.java -Dhygiene.checkSystemOut=true
+```java
+class App {
+    void run() { System.out.println("hi"); }
+}
 ```
 ````
 
-The name of the file comes first, without a space in it. Settings can stand behind it, for example `-Dhygiene.checkSystemOut=true`. For a `pom.xml`, the part that matters is enough."""
+The name of the file comes first, without a space in it. The settings behind it are optional. For a `pom.xml`, the part that matters is enough."""
 
 
 def write(repo, number, comment, text, old=None):
