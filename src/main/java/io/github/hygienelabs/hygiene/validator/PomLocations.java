@@ -31,6 +31,9 @@ final class PomLocations {
         if (loc == null) loc = element.getLocation("");
         if (loc == null || loc.getLineNumber() < 1) return FindingLocation.file(pomPath);
 
+        // maven 4 gives no place for a parent from the local repository, only its name
+        if (loc.getSource() != null && loc.getSource().getLocation() == null) return parentOf(context, pomPath);
+
         // the element can come from a parent pom, point at that file instead
         String sourcePath = pomPath;
         if (loc.getSource() != null && loc.getSource().getLocation() != null) {
