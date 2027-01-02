@@ -112,6 +112,17 @@ class PomLocationsTest {
     }
 
     @Test
+    void parentFromTheLocalRepositoryWithoutAPlacePointsAtTheParentElement() throws Exception {
+        // maven 4 gives only the name of a parent from the local repository, no place
+        Dependency dep = dependency("org.junit.jupiter", "junit-jupiter", "5.10.0");
+        InputSource source = new InputSource();
+        source.setModelId("com.example:par:1.0");
+        dep.setLocation("", new InputLocation(30, 5, source));
+
+        assertThat(PomLocations.of(context(localRepository), dep, "version")).isEqualTo(FindingLocation.at("pom.xml", 6));
+    }
+
+    @Test
     void withoutTheLineOfTheParentTheWholePomIsMeant() throws Exception {
         raw.getParent().setLocation("", null);
         Dependency dep = declaredIn(localRepository.resolve("com/example/par/1.0/par-1.0.pom"), 30);
