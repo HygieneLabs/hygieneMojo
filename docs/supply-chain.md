@@ -39,6 +39,16 @@ mvn hygiene:check -Dhygiene.checkVulnerabilities=true
 
 It also looks into the finished jar and compares: a library that is in there but not in the SBOM is a WARNING, and so is another version ([`HM-GOV-007`](rules/HM-GOV-007.md)). If it is packed inside somebody else's jar, you can't change that, so it is only an INFO. It needs a CycloneDX file in JSON and the phase `verify`.
 
+## Updated libraries
+
+```bash
+mvn hygiene:check -Dhygiene.checkHiddenClasses=true
+```
+
+- This compares your poms with the ones on `baselineBranch`. For each library with another version it downloads the jar and the source jar, and reports classes that have no source and that the old version didn't have ([`HM-DEP-006`](rules/HM-DEP-006.md)).
+- Libraries that come along with another one are checked too, because an update of one starter can change fifty of them.
+- It uses the repositories, mirrors and passwords that Maven has anyway. If a download fails, or Maven runs with `-o`, you get an INFO finding and the build continues.
+
 ## What the plugins do
 
 A Maven plugin can do everything that you can do on your computer. HygieneMojo can record what each plugin does during the build: the servers it talks to, the programs it starts, the files it writes outside of `target`, and whether it reads places such as `~/.ssh` or `~/.aws`. You commit that as a list. When an update makes a plugin do more, the build fails and names it ([`HM-BLD-003`](rules/HM-BLD-003.md)).

@@ -34,6 +34,7 @@ class RulePagesTest {
     private static final Set<String> NOT_RUN = Set.of(
             "HM-BLD-002",                             // a large file
             "HM-BLD-003",                             // a whole build
+            "HM-DEP-006",                             // two versions of a library
             "HM-GOV-007",                             // a finished jar
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003", // poms of dependencies in the local repository
             "HM-SRC-006",                             // the jar of a library in the local repository

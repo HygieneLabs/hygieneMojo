@@ -120,6 +120,17 @@ class PomLocationsTest {
     }
 
     @Test
+    void findsThePlaceInAnotherModule() throws Exception {
+        MavenProject module = project(root.resolve("module"));
+        Dependency dep = declaredIn(root.resolve("module/pom.xml"), 9);
+
+        assertThat(PomLocations.of(context(localRepository), module, dep, "version"))
+                .isEqualTo(FindingLocation.at("module/pom.xml", 9));
+        assertThat(PomLocations.of(context(localRepository), module, null, "version"))
+                .isEqualTo(FindingLocation.file("module/pom.xml"));
+    }
+
+    @Test
     @EnabledOnOs(OS.WINDOWS)
     void pathToAnotherDriveIsNotRelative() {
         assertThat(ValidatorFileUtils.relativePath(new File("D:\\work\\shop"), new File("C:\\Users\\me\\.m2\\par-1.0.pom")))

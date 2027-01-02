@@ -67,7 +67,7 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
 * **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
-* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`: to find out which files are committed or ignored, and for commit validation, baseline mode, the history scan, the migration check, the check for existing helpers and the goal `compare`.
+* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` or `checkHiddenClasses` is on. The only external process is `git`: to find out which files are committed or ignored, and for commit validation, baseline mode, the history scan, the migration check, the checks for existing helpers and hidden classes, and the goal `compare`.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
 [docs/decisions](docs/decisions/index.md) has the reasons for the choices that are hard to change.
@@ -144,6 +144,7 @@ io.github.hygienelabs.hygiene
 ├── Repositories                    the servers that belong to a build
 ├── CompareMojo                     the `compare` goal, tells whether the compiled code is the same
 ├── CompilerSettings                the settings of the compiler plugin as options for javac
+├── LibraryUpdates                  which libraries have another version than on the baseline branch, and their jars
 ├── json
 │   ├── Json                        string escaping shared by everything that writes JSON
 │   └── JsonReader                  minimal parser for OSV responses and SBOM files
@@ -171,7 +172,7 @@ io.github.hygienelabs.hygiene
 └── validator
     ├── HygieneValidator            the validator contract
     ├── ValidationScope             ROOT_ONLY or PER_MODULE
-    ├── *Validator                  one class per policy concern (26)
+    ├── *Validator                  one class per policy concern (29)
     ├── ValidatorFileUtils          directory skipping, file reading, relative paths
     ├── RepositoryFiles             the files that are, or would be, committed
     ├── PomModels                   access to the raw (pre-inheritance) pom
@@ -182,6 +183,7 @@ io.github.hygienelabs.hygiene
     ├── NewHelpers                  static methods in a Java file and their types
     ├── LibraryHelpers              public static methods in the jar of a library
     ├── JarContents                 libraries inside a jar, also in nested jars
+    ├── ClassesWithoutSource        classes in a jar that its source jar doesn't have
     ├── SbomComponents              libraries that a CycloneDX SBOM lists
     ├── OsvClient                   OSV.dev batch query and vulnerability lookup
     ├── GitDiff                     files and lines changed since a baseline branch
@@ -200,7 +202,7 @@ io.github.hygienelabs.hygiene
     ├── WorkTree                    what git status says before and after a build
     ├── Texts                       shortens long texts for a message
     ├── EntropyUtils                Shannon entropy for secret detection
-    ├── ChangesSince                the changed files and their old versions, for `compare`
+    ├── ChangesSince                the changed files and their old versions
     ├── CodeCompiler                runs javac for `compare`
     ├── CodeComparison              compiles the old and the new files and compares the classes
     ├── ClassContent                what a class file says, without line numbers and other things that don't matter
@@ -290,6 +292,7 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-DEP-003` | DependencyVersionPinningValidator (test scope) | module | effective model | WARNING |
 | `HM-DEP-004` | DuplicateDependencyValidator | module | raw model | WARNING |
 | `HM-DEP-005` | PluginVersionPinningValidator | module | raw + effective model | WARNING / INFO |
+| `HM-DEP-006` | HiddenClassValidator (opt-in) | root | jars and source jars of updated libraries | WARNING / INFO |
 | `HM-SEC-001` | HardcodedSecretValidator (regex) | root | source files | ERROR |
 | `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
 | `HM-SEC-003` | SensitiveFileValidator | root | filesystem + git, `.gitignore` without git | ERROR |
@@ -442,6 +445,20 @@ An SBOM is made from the dependencies that Maven resolved. `SbomContentValidator
 
 The jar comes from the project's artifact and the attached ones, so a jar with a classifier counts too. When the goal runs alone, Maven doesn't know them, and `target/<finalName>.jar` is used. Findings have no location, because both files are generated.
 
+## Hidden Classes
+
+![Flowchart: when a pom changed, the libraries of the old and the new poms are listed. Each new or updated one is compared with its source jar. A class without source is a warning when the old version didn't have it, and an info when the library is new](docs/images/hidden-classes-flow.svg)
+
+`HiddenClassValidator` decides what to report. What only Maven knows comes from `LibraryUpdates`, behind an interface, so the tests need no Maven.
+
+`LibraryUpdates` writes the old poms into `target/hygiene-old-poms` and lets Maven read them, because most versions come from a parent or a BOM. First only the names and versions are resolved, and later the jars of the libraries with another version.
+
+The old and the new modules have the same names, and each version of Maven remembers poms in its own way. So the old ones get a cache, a workspace and one more, empty repository, and the global cache of Maven 3.6 is off for that moment. When an old module uses another one, Maven gets a complete pom of it, without a parent and a BOM. If old and new got mixed, an update would be missed without a message.
+
+`ClassesWithoutSource` finds the classes by their first bytes and not by their name, and never loads one. A class says the file that it comes from. That alone proves nothing, because it can say any file, so the file also has to declare a class with that name. For Kotlin, Scala and Groovy, which make classes that no file declares, only the name of the outer class has to be there.
+
+An old version without any source has nothing to compare with, and then nothing is reported. Numbers in the path of a class don't count, because a copy of another library often has its version in the package.
+
 ## Vulnerability Check
 
 `OsvClient` sends one `POST /v1/querybatch` for all direct dependencies, following pagination. That endpoint returns only ids, so summary and severity come from one `GET /v1/vulns/{id}` per distinct vulnerability. If such a lookup fails, the vulnerability is still reported, with severity UNKNOWN.
@@ -483,7 +500,7 @@ A wrong "the same" is worse than no answer, so every doubt ends as "can't tell" 
 `GitDiff` lists the files that differ from the merge base with `baselineBranch`, plus untracked files, as absolute paths, and the line numbers that were added or changed. The mojo resolves each finding's module-relative path against the module directory. Comparing absolute paths matters because every module has a `pom.xml`.
 
 * Rules in `LINE_RULES` depend on nothing but the line they point at, so their findings are kept when that line changed. All others are kept when the file changed: a pom finding can be caused by a property in another place.
-* Findings without a location are kept. So is `HM-VLN-001`, because a vulnerability can be published without any change to the pom, and the findings of the history and migration checks, which compare with the branch themselves.
+* Findings without a location are kept. So is `HM-VLN-001`, because a vulnerability can be published without any change to the pom, and the findings of the history, migration and hidden class checks, which compare with the branch themselves.
 * If git can't answer (no repository, unknown branch, shallow clone), all findings are reported with a warning. An empty list of changes is different: it suppresses every finding that has a file.
 
 The filter runs before the waivers, the profile, the reports and the build policy, so all of them see the same findings.
@@ -520,7 +537,7 @@ In a reactor build the mojo runs once per module. Repository-wide checks scan th
 
 Each validator therefore declares a `ValidationScope`:
 
-* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, hidden character, look-alike letter, AI agent, commit, history, migration, SBOM existence and README version validators.
+* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, hidden character, look-alike letter, AI agent, commit, history, migration, SBOM existence, README version and hidden class validators.
 * `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions, Java version, licenses and vulnerabilities. The comparison of the SBOM with the jar and the check for existing helpers run there too, because each module has its own jar and its own libraries.
 
 ```text
@@ -662,6 +679,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
   * `build-record` and `build-record-modules` record builds with a plugin that does what it is told (`build-record-plugin`, built first): one module, several in parallel, and a build that fails.
   * `multi-module` checks scoping, that SARIF paths are relative to the reactor root and that the SARIF file of the root has all findings.
   * `compare` runs the goal `compare` on three modules, one of them with an annotation processor, first with their folders and then with their jars.
+  * `hidden-class` has a small repository with two versions of some libraries, and a BOM that changes the version.
 
   Violations such as conflict markers, secrets and `.env` are generated by `setup.groovy` at test time, so this repository never contains them.
 * **Fuzz tests** (`src/fuzz`, Jazzer, profile `fuzz`): random input for the code that reads files of a project, such as the JSON reader, the `.gitignore` rules, the secret patterns and the MCP server commands. They check that nothing crashes or hangs and that no password reaches a message. CI runs each one once, `fuzz.yml` searches for two minutes each after a change on `main` and once a week.
@@ -731,6 +749,7 @@ hygieneMojo
 │       ├── custom-rule-project
 │       ├── dirty-project
 │       ├── duplicate-dependency
+│       ├── hidden-class
 │       ├── multi-module
 │       └── settings.xml
 │

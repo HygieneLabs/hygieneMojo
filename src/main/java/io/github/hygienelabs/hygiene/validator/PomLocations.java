@@ -20,8 +20,13 @@ final class PomLocations {
     private PomLocations() {}
 
     static FindingLocation of(ValidationContext context, InputLocationTracker element, String key) {
+        return of(context, context.getProject(), element, key);
+    }
+
+    // in the pom of another module, for a check that runs once for all of them
+    static FindingLocation of(ValidationContext context, MavenProject module, InputLocationTracker element, String key) {
         File root = context.getProjectRoot();
-        File pom = context.getProject().getFile();
+        File pom = module.getFile();
         String pomPath = pom != null ? ValidatorFileUtils.relativePath(root, pom) : "pom.xml";
 
         if (element == null) return FindingLocation.file(pomPath);
@@ -37,7 +42,7 @@ final class PomLocations {
             if (source.isFile()) {
                 // a parent from the local repository is not in the repository, nobody can open it there.
                 // the <parent> of the project's own pom is what brings it in
-                if (isExternal(context, source)) return parentOf(context, pomPath);
+                if (isExternal(context, source)) return parentOf(context, module, pomPath);
                 sourcePath = ValidatorFileUtils.relativePath(root, source);
             }
         }
@@ -46,14 +51,14 @@ final class PomLocations {
 
     // the <parent> that names the external pom. for a module that is in the pom of the repository
     // at the top, not in its own, so every module points at the same line and the finding shows up once
-    private static FindingLocation parentOf(ValidationContext context, String pomPath) {
-        MavenProject naming = context.getProject();
+    private static FindingLocation parentOf(ValidationContext context, MavenProject module, String pomPath) {
+        MavenProject naming = module;
         for (int depth = 0; depth < MAX_PARENTS; depth++) {
             MavenProject parent = naming.getParent();
             if (parent == null || parent.getFile() == null || isExternal(context, parent.getFile())) break;
             naming = parent;
         }
-        String path = naming == context.getProject() || naming.getFile() == null
+        String path = naming == module || naming.getFile() == null
                 ? pomPath : ValidatorFileUtils.relativePath(context.getProjectRoot(), naming.getFile());
 
         Parent element = PomModels.raw(naming).getParent();

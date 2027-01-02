@@ -63,6 +63,15 @@ public record ChangesSince(Path root, String commit, SortedSet<String> before, S
         }).orElse(false);
     }
 
+    /** Writes all old files with one of these names into a folder, in whatever folder they were. False when git couldn't. */
+    public boolean writeOldFilesNamed(Set<String> fileNames, Path directory) {
+        return ask(() -> {
+            String all = Commands.gitOutput(root.toFile(), "ls-tree", "-r", "--name-only", "-z", commit);
+            return all == null ? null : writeOldVersions(names(all).stream()
+                    .filter(path -> fileNames.contains(path.substring(path.lastIndexOf('/') + 1))).toList(), directory);
+        }).orElse(false);
+    }
+
     /** The subjects of all commits since the branch. Empty when this clone doesn't have all of them. */
     public Optional<List<String>> commitSubjects() {
         return ask(() -> {

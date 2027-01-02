@@ -49,6 +49,7 @@ public final class SarifReportWriter {
             Map.entry("HM-DEP-003", new Rule("TestLibraryScope", "Test library outside test scope", Severity.WARNING)),
             Map.entry("HM-DEP-004", new Rule("DuplicateDependency", "Duplicate dependency declaration", Severity.WARNING)),
             Map.entry("HM-DEP-005", new Rule("UnpinnedPlugin", "Build plugin without explicit version", Severity.WARNING)),
+            Map.entry("HM-DEP-006", new Rule("HiddenClass", "A library has classes that its source jar doesn't have", Severity.WARNING)),
             Map.entry("HM-SEC-001", new Rule("HardcodedSecret", "Hardcoded secret", Severity.ERROR)),
             Map.entry("HM-SEC-002", new Rule("HighEntropyString", "High-entropy string, possible secret", Severity.WARNING)),
             Map.entry("HM-SEC-003", new Rule("UnignoredSensitiveFile", "Sensitive file is committed or not excluded by .gitignore", Severity.ERROR)),

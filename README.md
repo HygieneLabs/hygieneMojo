@@ -25,12 +25,12 @@ HygieneMojo is an open-source Maven plugin that statically analyzes the reposito
 ## Features
 
 - **AI agent and MCP security:** MCP servers without a pinned version, credentials in MCP configurations, unrestricted shell permissions, and hidden prompt injection (ASCII smuggling, bidirectional overrides) in `AGENTS.md`, `CLAUDE.md`, Cursor rules and Copilot instructions
-- **Software supply chain:** known vulnerabilities and malicious packages from [OSV.dev](https://osv.dev), SPDX license policies, SBOMs compared with what is really in the jar, a record of what each Maven plugin does during the build, SNAPSHOT versions, version ranges and unpinned plugins
+- **Software supply chain:** known vulnerabilities and malicious packages from [OSV.dev](https://osv.dev), SPDX license policies, SBOMs compared with what is really in the jar, a record of what each Maven plugin does during the build, classes in an updated library that its source doesn't have, SNAPSHOT versions, version ranges and unpinned plugins
 - **Secret detection:** provider token signatures, context-aware patterns and Shannon entropy analysis, also for secrets that a later commit removed. Values are never printed
 - **Source and history integrity:** [Trojan Source](https://arxiv.org/abs/2111.00169) characters, look-alike letters in names, unresolved merge conflicts, edited Flyway migrations, Conventional Commits
 - **Easier reviews:** the goal [`compare`](docs/compare.md) tells whether a change leaves the compiled code the same, and a new helper method is reported when a library of the project already has it
 - **Built for existing codebases:** differential baselines, expiring waivers, policy profiles and a rule SPI
-- **Self-contained:** no runtime dependencies, no account, and no network calls unless you turn on the vulnerability check
+- **Self-contained:** no runtime dependencies, no account, and no network calls unless you turn on the check for vulnerabilities or hidden classes
 
 ## Quick start
 
@@ -98,6 +98,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Licenses | `HM-LIC-*` | denied, unknown or missing licenses | `validateLicenses` |
 | SBOM | `HM-GOV-004`, `005`, `007` | missing or empty SBOM, libraries in the jar that it doesn't list | `validateSbom` |
 | Maven plugins | `HM-BLD-003` | a plugin that talks to a new server, starts a new program, writes outside of `target` or reads your keys | `recordBuild` |
+| Updated libraries | `HM-DEP-006` | a class in the jar of a library that its source jar doesn't have | `checkHiddenClasses` |
 | Database migrations | `HM-DB-*` | edited or colliding Flyway migrations | `checkMigrations` |
 | Commit messages | `HM-SCM-001` | commits that don't follow Conventional Commits | `validateCommits` |
 | Helpers that exist already | `HM-SRC-006` | an own `isBlank` although the project has Commons Lang | `checkExistingHelpers` |
@@ -105,7 +106,7 @@ All checks run before the build result is decided, so one run shows every proble
 | Console output and TODOs | `HM-SRC-002`, `003` | `System.out` in main sources, too many TODO comments | `checkSystemOut`, `checkTodos` |
 | Switched-off warnings | `HM-SRC-005` | more `@SuppressWarnings`, `NOSONAR` or disabled tests than you allow | `suppressWarningsLimit`, `noSonarLimit`, `disabledTestsLimit` |
 
-The last column says whether the check is on by default, or which setting turns it on. `HM-BLD-003`, `HM-GOV-006`, `HM-GOV-007`, `HM-SCM-002`, `HM-SEC-005` and `HM-SRC-005` to `HM-SRC-007` come with 0.9.0. [docs/rules.md](docs/rules.md) lists every rule with its severity and explains how the checks decide.
+The last column says whether the check is on by default, or which setting turns it on. `HM-BLD-003`, `HM-DEP-006`, `HM-GOV-006`, `HM-GOV-007`, `HM-SCM-002`, `HM-SEC-005` and `HM-SRC-005` to `HM-SRC-007` come with 0.9.0. [docs/rules.md](docs/rules.md) lists every rule with its severity and explains how the checks decide.
 
 ## Configuration
 

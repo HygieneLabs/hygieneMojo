@@ -38,6 +38,7 @@ The goal does not inspect a Maven project and reads no data from the network. In
 | [`HM-DEP-003`](rules/HM-DEP-003.md) | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
 | [`HM-DEP-004`](rules/HM-DEP-004.md) | DuplicateDependencyValidator | WARNING | no dependency is declared twice in `<dependencies>` or `<dependencyManagement>` |
 | [`HM-DEP-005`](rules/HM-DEP-005.md) | PluginVersionPinningValidator | WARNING / INFO | build plugins declare a version (INFO when Maven itself supplies it) |
+| [`HM-DEP-006`](rules/HM-DEP-006.md) | HiddenClassValidator | WARNING / INFO | an updated library has no new classes that its source jar doesn't have (opt-in) |
 | [`HM-DB-001`](rules/HM-DB-001.md) | MigrationValidator | ERROR | Flyway migrations are not edited or deleted after they were merged (opt-in) |
 | [`HM-DB-002`](rules/HM-DB-002.md) | MigrationValidator | ERROR | no two migrations have the same version (opt-in) |
 | [`HM-DB-003`](rules/HM-DB-003.md) | MigrationValidator | WARNING | a new migration has a higher version than the merged ones (opt-in) |

@@ -64,7 +64,7 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `allowedCommitTypes` | `hygiene.allowedCommitTypes` | Conventional Commits defaults | commit types to accept, replaces the defaults |
 | `profile` | `hygiene.profile` | `DEFAULT` | `DEFAULT`, `STRICT`, `RELAXED` or `SECURITY_ONLY`, see [Policy profiles](#policy-profiles) |
 | `baseline` | `hygiene.baseline` | `false` | report only findings in code changed since `baselineBranch` |
-| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with, also for `scanCommitHistory`, `checkMigrations`, `checkExistingHelpers` and the goal [`compare`](compare.md) |
+| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with, also for `scanCommitHistory`, `checkMigrations`, `checkExistingHelpers`, `checkHiddenClasses` and the goal [`compare`](compare.md) |
 | `waiverFile` | `hygiene.waiverFile` | `hygiene-waivers.json` | file with accepted findings, see [Waivers](existing-projects.md#waivers) |
 | `scanCommitHistory` | `hygiene.scanCommitHistory` | `false` | look for secrets in the commits since `baselineBranch` |
 | `checkMigrations` | `hygiene.checkMigrations` | `false` | check Flyway migrations |
@@ -76,6 +76,7 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `osvApiUrl` | `hygiene.osvApiUrl` | `https://api.osv.dev` | OSV endpoint, for a mirror or proxy |
 | `osvTimeoutSeconds` | `hygiene.osvTimeoutSeconds` | `30` | timeout per OSV request |
 | `validateSbom` | `hygiene.validateSbom` | `false` | check that the build produced an SBOM, and that it lists what is in the jar |
+| `checkHiddenClasses` | `hygiene.checkHiddenClasses` | `false` | report classes in an updated library that its source jar doesn't have. Downloads the jars, see [Updated libraries](supply-chain.md#updated-libraries) |
 | `recordBuild` | `hygiene.recordBuild` | `false` | record what each plugin does, and compare it with `hygiene-build.json`. Needs `<extensions>true</extensions>`, see [What the plugins do](supply-chain.md#what-the-plugins-do) |
 | | `hygiene.updateBuildList` | `false` | save what this build did in `hygiene-build.json`. Only for the command line |
 | `enableSpiRules` | `hygiene.enableSpiRules` | `true` | run [custom rules](custom-rules.md) found on the plugin classpath |
@@ -96,4 +97,4 @@ On the command line, list settings are comma-separated, so a value that itself c
 | `DEFAULT` | severities as listed in [Rules](rules.md) |
 | `STRICT` | WARNING becomes ERROR, INFO becomes WARNING |
 | `RELAXED` | ERROR becomes WARNING, WARNING becomes INFO. This includes hardcoded secrets, so the build no longer fails on them |
-| `SECURITY_ONLY` | keeps only `HM-SEC-*`, `HM-VLN-*`, `HM-LIC-*`, `HM-DEP-001`, `HM-BLD-003`, `HM-SRC-004`, `HM-SRC-007` and `HM-AI-001` to `HM-AI-003`. Custom rules are dropped |
+| `SECURITY_ONLY` | keeps only `HM-SEC-*`, `HM-VLN-*`, `HM-LIC-*`, `HM-DEP-001`, `HM-DEP-006`, `HM-BLD-003`, `HM-SRC-004`, `HM-SRC-007` and `HM-AI-001` to `HM-AI-003`. Custom rules are dropped |
